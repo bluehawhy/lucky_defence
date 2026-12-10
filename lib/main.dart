@@ -278,7 +278,7 @@ class _GameScreenState extends State<GameScreen> {
       );
 
   Widget field(double width) => Container(
-        height: math.max(260, math.min(340, width * .72)),
+        height: math.max(260.0, math.min(340.0, width * .72)).toDouble(),
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), border: Border.all(color: const Color(0xFF25354C)), boxShadow: const [BoxShadow(color: Color(0x3300C8FF), blurRadius: 24)]),
         clipBehavior: Clip.antiAlias,
         child: Stack(children: [
@@ -315,7 +315,7 @@ class _GameScreenState extends State<GameScreen> {
         child: Row(children: [
           const Icon(Icons.bolt_rounded, size: 17, color: Color(0xFFFFD36B)),
           const SizedBox(width: 8),
-          Expanded(child: Text(notice, style: const TextStyle(fontSize: 12, color: Color(0xFFD5DFED))),
+          Expanded(child: Text(notice, style: const TextStyle(fontSize: 12, color: Color(0xFFD5DFED)))),
         ]),
       );
 
@@ -407,7 +407,7 @@ class FieldPainter extends CustomPainter {
       final col = i % 4;
       final row = i ~/ 4;
       final center = Offset(size.width * (.15 + col * .195), size.height * (row == 0 ? .26 : .82));
-      final radius = 16.0 + math.min(5, unit.level * 1.2);
+      final radius = 16.0 + math.min(5.0, unit.level * 1.2).toDouble();
       canvas.drawCircle(center, radius + 8, Paint()..color = unit.rank.color.withValues(alpha: .12));
       canvas.drawCircle(center, radius, Paint()..color = const Color(0xFF101A2D));
       canvas.drawCircle(center, radius, Paint()..color = unit.rank.color..style = PaintingStyle.stroke..strokeWidth = 2);
@@ -422,7 +422,7 @@ class FieldPainter extends CustomPainter {
     drawText(canvas, '◆', core, const Color(0xFFFF93A5), 11, true);
 
     for (final enemy in invaders) {
-      final p = enemy.progress.clamp(0.0, 1.0);
+      final p = enemy.progress.clamp(0.0, 1.0).toDouble();
       final center = Offset(size.width * (.07 + p * .82), laneY);
       final radius = enemy.boss ? 18.0 : 11.0;
       final color = enemy.boss ? const Color(0xFFFF9B57) : const Color(0xFFFF7189);
@@ -432,7 +432,7 @@ class FieldPainter extends CustomPainter {
       drawText(canvas, enemy.boss ? '♛' : '✹', center, color, enemy.boss ? 14 : 12, true);
       final bar = Rect.fromLTWH(center.dx - 16, center.dy - radius - 11, 32, 3);
       canvas.drawRRect(RRect.fromRectAndRadius(bar, const Radius.circular(3)), Paint()..color = const Color(0xFF2B3443));
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.top, bar.width * (enemy.hp / enemy.maxHp).clamp(0.0, 1.0), bar.height), const Radius.circular(3)), Paint()..color = color);
+      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.top, bar.width * (enemy.hp / enemy.maxHp).clamp(0.0, 1.0).toDouble(), bar.height), const Radius.circular(3)), Paint()..color = color);
     }
     drawText(canvas, 'NIGHTFALL  /  SECTOR ' + wave.toString(), Offset(size.width * .5, size.height * .12), const Color(0xFF8096B0), 9, true);
     drawText(canvas, '✦', Offset(size.width * .18, size.height * .43), const Color(0xFF79DFFF), 10, false);
@@ -445,5 +445,5 @@ class FieldPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant FieldPainter old) => old.defenders != defenders || old.invaders != invaders || old.wave != wave;
+  bool shouldRepaint(covariant FieldPainter old) => true;
 }
