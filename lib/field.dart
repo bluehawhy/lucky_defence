@@ -39,7 +39,7 @@ class FieldPainter extends CustomPainter {
     canvas.save();
     canvas.translate(center.dx,center.dy);
     if (flip) canvas.scale(-1,1);
-    canvas.drawImageRect(sheet,src,target,ink..filterQuality=FilterQuality.low);
+    canvas.drawImageRect(sheet,src,target,Paint()..filterQuality=FilterQuality.low);
     canvas.restore();
   }
 
