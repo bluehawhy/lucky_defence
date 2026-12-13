@@ -7,11 +7,13 @@ class SurvivalScreen extends StatefulWidget {
   State<SurvivalScreen> createState() => _SurvivalScreenState();
 }
 
-class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObserver, TickerProviderStateMixin {
   GameData get game => widget.game;
   String t(String ko,String en) => game.t(ko,en);
   final strip = ScrollController();
   final bolts = <Bolt>[];
+  final fadingEnemies = <FadingEnemy>[];
+  late final AnimationController fadeMotion;
   late final AnimationController motion;
   Timer? tipTimer;
   String tip = '';
@@ -37,6 +39,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     motion = AnimationController(vsync:this,duration: const Duration(milliseconds:350));
+    fadeMotion = AnimationController(vsync:this,duration: const Duration(milliseconds:1400))..repeat();
     hero = heroes[random.nextInt(heroes.length)];
     coins += hero.startGold;
     timer = Timer.periodic(const Duration(milliseconds:350), (_) => tick());
@@ -56,6 +59,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     tipTimer?.cancel();
     strip.dispose();
     motion.dispose();
+    fadeMotion.dispose();
     super.dispose();
   }
 
@@ -124,6 +128,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   void tick() {
     if (!mounted || !active || modal || paused || lost || won) return;
     setState(() {
+      fadingEnemies.removeWhere((e) => DateTime.now().difference(e.at).inMilliseconds >= 1400);
       elapsed += .35;
       bolts.clear();
       spawnTicks++;
@@ -181,6 +186,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
           target.hit(entry.value);
           if (target.totalHealth <= 0 || target.hp <= 0) {
             invaders.remove(target);
+            fadingEnemies.add(FadingEnemy(target.progress, target.boss));
             kills++;
             coins += target.boss ? 32 : 9;
           }
@@ -377,7 +383,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       RepaintBoundary(child:RawImage(image:game.board,fit:BoxFit.fill,
         filterQuality:game.high ? FilterQuality.medium : FilterQuality.none)),
       ClipRect(child:CustomPaint(painter:FieldPainter(game,hero,defenders,invaders,bolts,
-        selectedDefenderIndex,selectedForCombine,motion))),
+        selectedDefenderIndex,selectedForCombine,motion, fadingEnemies, fadeMotion))),
     ])));
 
   Widget portraitsBar(double w) => SizedBox(height:w*.165,child:frame(

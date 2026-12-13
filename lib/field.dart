@@ -19,9 +19,16 @@ class Bolt {
   final Color color;
 }
 
+class FadingEnemy {
+  FadingEnemy(this.progress, this.boss) : at = DateTime.now();
+  final double progress;
+  final bool boss;
+  final DateTime at;
+}
+
 class FieldPainter extends CustomPainter {
   FieldPainter(this.game,this.hero,this.allies,this.enemies,this.bolts,
-    this.selected,this.marked,this.motion) : super(repaint:motion);
+    this.selected,this.marked,this.motion,this.fadingEnemies,this.fadeMotion) : super(repaint:Listenable.merge([motion, fadeMotion]));
   final GameData game;
   final Hero hero;
   final List<Defender> allies;
@@ -30,16 +37,18 @@ class FieldPainter extends CustomPainter {
   final int selected;
   final Set<int> marked;
   final Animation<double> motion;
+  final Animation<double> fadeMotion;
+  final List<FadingEnemy> fadingEnemies;
   final ink = Paint();
 
   void sprite(Canvas canvas, ui.Image sheet, Rect src, Offset center, double extent,
-      {bool flip=false}) {
+      {bool flip=false, double opacity=1}) {
     final scale = extent / math.max(src.width,src.height);
     final target = Rect.fromCenter(center:Offset.zero,width:src.width*scale,height:src.height*scale);
     canvas.save();
     canvas.translate(center.dx,center.dy);
     if (flip) canvas.scale(-1,1);
-    canvas.drawImageRect(sheet,src,target,Paint()..filterQuality=FilterQuality.low);
+    canvas.drawImageRect(sheet,src,target,Paint()..filterQuality=FilterQuality.low..color=Colors.white.withValues(alpha: opacity));
     canvas.restore();
   }
 
@@ -69,6 +78,15 @@ class FieldPainter extends CustomPainter {
       sprite(c,game.cast,portraits.last,at,h,flip:p<.25 || p>.75);
       bar(c,at-Offset(0,h*.55),h*.70,(enemy.totalHealth/enemy.maxTotal).clamp(0.0,1.0).toDouble(),
         enemy.boss ? amber : red);
+    }
+    for (final enemy in fadingEnemies) {
+      final age = DateTime.now().difference(enemy.at).inMilliseconds;
+      final opacity = (1.0 - age / 1400).clamp(0.0, 1.0).toDouble();
+      if (opacity > 0) {
+        sprite(c, game.cast, portraits.last, onRoad(enemy.progress) * w,
+          w * (enemy.boss ? .123 : .082), opacity: opacity,
+          flip: enemy.progress < .25 || enemy.progress > .75);
+      }
     }
     final order=List<int>.generate(allies.length,(i)=>i);
     if (order.remove(selected)) order.add(selected);

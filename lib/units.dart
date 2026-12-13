@@ -173,12 +173,12 @@ class Defender {
 }
 
 class Invader {
-  Invader(this.spec) : hp = spec.hp.toDouble(), shield = spec.shield.toDouble();
+  Invader(this.spec) : hp = spec.hp * 10.0, shield = spec.shield * 10.0;
   final EnemySpec spec;
   double hp, shield;
   double progress = 0;
-  double get maxHp => spec.hp.toDouble();
-  double get maxShield => spec.shield.toDouble();
+  double get maxHp => spec.hp * 10.0;
+  double get maxShield => spec.shield * 10.0;
   double get totalHealth => hp + shield;
   double get maxTotal => maxHp + maxShield;
   bool get boss => spec.boss;
