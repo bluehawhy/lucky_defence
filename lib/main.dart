@@ -243,6 +243,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
   final defenders = <Defender>[];
   final invaders = <Invader>[];
   final upgradeLevels = List<int>.filled(8, 0);
+  final selectedForCombine = <int>{};
   late Hero hero;
   Timer? timer;
   int coins = 120, wave = 1, kills = 0;
@@ -460,6 +461,72 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
     });
   }
 
+  bool get canCombine {
+    if (selectedForCombine.length != 3) return false;
+    final chosen = selectedForCombine.map((i) => defenders[i]).toList();
+    final first = chosen.first;
+    return first.rank != Rank.legendary &&
+        chosen.every((unit) => unit.name == first.name && unit.rank == first.rank);
+  }
+
+  String get combineButtonLabel {
+    if (selectedForCombine.length < 3) return '조합 선택 ' + selectedForCombine.length.toString() + ' / 3';
+    final chosen = selectedForCombine.map((i) => defenders[i]).toList();
+    final first = chosen.first;
+    if (!chosen.every((unit) => unit.name == first.name && unit.rank == first.rank)) return '같은 유닛 3기 필요';
+    if (first.rank == Rank.legendary) return '전설 · 최고 등급';
+    return '조합 실행';
+  }
+
+  void toggleCombineSelection(int index) {
+    if (index < 0 || index >= defenders.length) return;
+    setState(() {
+      if (selectedForCombine.contains(index)) {
+        selectedForCombine.remove(index);
+      } else if (selectedForCombine.length >= 3) {
+        notice = '조합을 위해 유닛 3기만 선택할 수 있습니다.';
+        return;
+      } else {
+        selectedForCombine.add(index);
+      }
+      if (selectedForCombine.length == 3) {
+        final chosen = selectedForCombine.map((i) => defenders[i]).toList();
+        final first = chosen.first;
+        if (!chosen.every((unit) => unit.name == first.name && unit.rank == first.rank)) {
+          notice = '같은 이름·같은 등급의 유닛 3기를 선택하세요.';
+        } else if (first.rank == Rank.legendary) {
+          notice = '전설은 최고 등급이라 더 조합할 수 없습니다.';
+        } else {
+          notice = first.name + ' 3기 조합 가능 · 다음 등급 랜덤 유닛';
+        }
+      } else {
+        notice = '같은 이름·같은 등급의 아군 3기를 선택하세요.';
+      }
+    });
+  }
+
+  void combineSelected() {
+    if (!canCombine) return;
+    final indices = selectedForCombine.toList()..sort();
+    final source = defenders[indices.first];
+    final nextRank = Rank.values[source.rank.index + 1];
+    final position = Offset(
+      indices.fold<double>(0, (sum, i) => sum + defenders[i].position.dx) / 3,
+      indices.fold<double>(0, (sum, i) => sum + defenders[i].position.dy) / 3,
+    );
+    final entry = allyPool[random.nextInt(allyPool.length)];
+    setState(() {
+      for (final index in indices.reversed) {
+        defenders.removeAt(index);
+      }
+      final result = Defender(entry.$1, entry.$2, nextRank, entry.$3, entry.$4, position: _clampToFriendlyZone(position));
+      defenders.add(result);
+      selectedForCombine.clear();
+      selectedDefenderIndex = defenders.length - 1;
+      notice = source.name + ' 3기 조합 → ' + nextRank.label + ' ' + result.name;
+    });
+  }
+
   void upgradeWeapon(WeaponGroup group) {
     final level = upgradeLevels[group.index];
     if (!group.costKnown) {
@@ -488,6 +555,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
     setState(() {
       defenders.clear();
       invaders.clear();
+      selectedForCombine.clear();
       upgradeLevels.fillRange(0, 8, 0);
       hero = heroes[random.nextInt(heroes.length)];
       coins = 120 + hero.startMinerals;
@@ -695,8 +763,10 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
             const SizedBox(width: 7),
             Text(defenders.length.toString() + ' / 30', style: const TextStyle(color: Color(0xFF9BA5AA), fontSize: 10)),
             const Spacer(),
-            const Text('드래그 이동 · 영웅은 뽑기 제외', style: TextStyle(fontSize: 9, color: Color(0xFF9BA5AA))),
+            Text('조합 선택 ' + selectedForCombine.length.toString() + ' / 3', style: const TextStyle(fontSize: 9, color: Color(0xFFD7B36A))),
           ]),
+          const SizedBox(height: 6),
+          const Text('같은 이름·같은 등급 3기 → 다음 등급 랜덤 유닛', style: TextStyle(fontSize: 9, color: Color(0xFF9BA5AA))),
           const SizedBox(height: 8),
           if (defenders.isEmpty)
             Container(height: 54, alignment: Alignment.center, decoration: BoxDecoration(color: const Color(0xFF101519), borderRadius: BorderRadius.circular(5)),
@@ -704,15 +774,24 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
           else
             Wrap(spacing: 6, runSpacing: 6, children: defenders.asMap().entries.map((entry) {
               final u = entry.value;
-              return Container(width: 78, padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
-                decoration: BoxDecoration(color: const Color(0xFF11171B), border: Border.all(color: u.rank.color.withValues(alpha: .7)), borderRadius: BorderRadius.circular(5)),
-                child: Column(children: [
-                  Text(u.symbol, style: TextStyle(fontSize: 20, color: u.rank.color)),
-                  Text(u.rank.label, style: TextStyle(fontSize: 8, color: u.rank.color, fontWeight: FontWeight.w800)),
-                  Text(u.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9)),
-                  Text('공격 ' + u.damage.toString(), style: const TextStyle(fontSize: 8, color: Color(0xFFADB7BC))),
-                  Text('사거리 ' + (u.range * 100).round().toString() + '%', style: const TextStyle(fontSize: 8, color: Color(0xFF8FC7B2))),
-                ]),
+              final selected = selectedForCombine.contains(entry.key);
+              return InkWell(
+                onTap: () => toggleCombineSelection(entry.key),
+                borderRadius: BorderRadius.circular(5),
+                child: Container(width: 78, padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 4),
+                  decoration: BoxDecoration(
+                    color: selected ? const Color(0xFF302A1C) : const Color(0xFF11171B),
+                    border: Border.all(color: selected ? amber : u.rank.color.withValues(alpha: .7), width: selected ? 2 : 1),
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: Column(children: [
+                    Text(u.symbol, style: TextStyle(fontSize: 20, color: u.rank.color)),
+                    Text(u.rank.label, style: TextStyle(fontSize: 8, color: u.rank.color, fontWeight: FontWeight.w800)),
+                    Text(u.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9)),
+                    Text('공격 ' + u.damage.toString(), style: const TextStyle(fontSize: 8, color: Color(0xFFADB7BC))),
+                    Text('사거리 ' + (u.range * 100).round().toString() + '%', style: const TextStyle(fontSize: 8, color: Color(0xFF8FC7B2))),
+                  ]),
+                ),
               );
             }).toList()),
         ]),
@@ -725,8 +804,24 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
           Row(children: [
             const Text('전투 명령', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
             const Spacer(),
-            TextButton.icon(onPressed: lost || won ? restart : summon, icon: const Icon(Icons.casino_outlined, size: 17), label: const Text('랜덤 소환 · 20')),
+            if (lost || won) TextButton.icon(onPressed: restart, icon: const Icon(Icons.replay, size: 17), label: const Text('다시 시작')),
           ]),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: FilledButton.icon(
+              onPressed: canCombine && !lost && !won ? combineSelected : null,
+              icon: const Icon(Icons.merge_type, size: 18),
+              label: Text(combineButtonLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
+              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8C713D), foregroundColor: const Color(0xFFFFF4D8), disabledBackgroundColor: const Color(0xFF252A2D)),
+            )),
+            const SizedBox(width: 8),
+            Expanded(child: OutlinedButton.icon(
+              onPressed: lost || won ? null : summon,
+              icon: const Icon(Icons.casino_outlined, size: 17),
+              label: const Text('랜덤 소환 · 20', maxLines: 1, overflow: TextOverflow.ellipsis),
+            )),
+          ]),
+          const SizedBox(height: 10),
           const Text('무기 업그레이드  ·  미네랄 보유 시 즉시 강화', style: TextStyle(fontSize: 10, color: Color(0xFFAEB8BD))),
           const SizedBox(height: 8),
           SizedBox(height: 80, child: ListView.separated(
