@@ -30,7 +30,10 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   int coins = 120, wave = 1, kills = 0;
   static const int enemyLimit = 100;
   int selectedDefenderIndex = -1;
-  int spawned = 0, spawnTicks = 0, attackTicks = 0;
+  int spawned = 0, spawnTicks = 0;
+  final heroClock = AttackClock();
+  static const tickDuration = Duration(milliseconds: 350);
+  static final tickSeconds = tickDuration.inMilliseconds / 1000;
   double elapsed = 0;
   bool active = true, paused = false, lost = false, won = false;
 
@@ -38,11 +41,11 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    motion = AnimationController(vsync:this,duration: const Duration(milliseconds:350));
+    motion = AnimationController(vsync:this,duration: tickDuration);
     fadeMotion = AnimationController(vsync:this,duration: const Duration(milliseconds:1400))..repeat();
     hero = heroes[random.nextInt(heroes.length)];
     coins += hero.startGold;
-    timer = Timer.periodic(const Duration(milliseconds:350), (_) => tick());
+    timer = Timer.periodic(tickDuration, (_) => tick());
   }
 
   @override
@@ -125,30 +128,39 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   }
 
 
+  void _fire(Offset origin, double range, Attack attack, AttackClock clock,
+      int upgrades, Color color) {
+    var target = _nearestEnemyInRange(origin, range);
+    final shots = clock.advance(attack, tickSeconds, inRange: target != null);
+    for (var i = 0; i < shots; i++) {
+      target ??= _nearestEnemyInRange(origin, range);
+      if (target == null) break;
+      bolts.add(Bolt(origin, _enemyPosition(target), color));
+      target.hit(attack, upgrades);
+      if (target.hp <= 0) {
+        invaders.remove(target);
+        fadingEnemies.add(FadingEnemy(target.progress, target.boss));
+        kills++;
+        coins += target.boss ? 32 : 9;
+        target = null;
+      }
+    }
+  }
+
   void tick() {
     if (!mounted || !active || modal || paused || lost || won) return;
     setState(() {
       fadingEnemies.removeWhere((e) => DateTime.now().difference(e.at).inMilliseconds >= 1400);
-      elapsed += .35;
+      elapsed += tickSeconds;
       bolts.clear();
       spawnTicks++;
-      attackTicks++;
       // 웨이브 적 수량은 문서에서 확정되지 않아 기존 프로토타입 수식을 임시 유지한다.
       final total = 7 + wave * 2;
       if (spawned < total && spawnTicks >= 4) {
         spawnTicks = 0;
-        final isBoss = wave % 5 == 0 && spawned == total - 1;
         final spec = roundSpecs[wave - 1];
-        final enemy = Invader(spec);
-        enemy.initialize();
-        if (!isBoss && spec.boss) {
-          final fallback = roundSpecs[wave - 2 < 0 ? 0 : wave - 2];
-          final normal = Invader(fallback);
-          normal.initialize();
-          invaders.add(normal);
-        } else {
-          invaders.add(enemy);
-        }
+        final isBoss = spec.boss && spawned == total - 1;
+        invaders.add(Invader(spec.boss && !isBoss ? roundSpecs[wave - 2] : spec));
         spawned++;
       }
       for (final enemy in invaders) {
@@ -162,38 +174,18 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
         active = false;
         game.saveBattle(wave, elapsed, coins);
       }
-      if (!lost && attackTicks >= 3 && invaders.isNotEmpty) {
-        attackTicks = 0;
-        final damageByTarget = <Invader, int>{};
+      if (!lost) {
         for (final unit in defenders) {
-          final target = _nearestEnemyInRange(unit.position, unit.range);
-          if (target != null) {
-            bolts.add(Bolt(unit.position, _enemyPosition(target), unit.faction == Faction.crystal ? cyan : unit.faction == Faction.frontier ? amber : const Color(0xffe38bff)));
-            final damage = unit.damage + upgradeLevels[unit.weapon.index] * 40;
-            damageByTarget[target] = (damageByTarget[target] ?? 0) + damage;
-          }
+          final color = unit.faction == Faction.crystal ? cyan
+              : unit.faction == Faction.frontier ? amber : const Color(0xffe38bff);
+          _fire(unit.position, unit.range, unit.attack, unit.clock,
+              upgradeLevels[unit.weapon.index], color);
         }
-        if (hero.attacks) {
-          final heroTarget = _nearestEnemyInRange(heroSpot, .42);
-          if (heroTarget != null) {
-            bolts.add(Bolt(heroSpot, _enemyPosition(heroTarget), cyan));
-            damageByTarget[heroTarget] = (damageByTarget[heroTarget] ?? 0) + 600;
-          }
-        }
-        for (final entry in damageByTarget.entries) {
-          final target = entry.key;
-          if (!invaders.contains(target)) continue;
-          target.hit(entry.value);
-          if (target.totalHealth <= 0 || target.hp <= 0) {
-            invaders.remove(target);
-            fadingEnemies.add(FadingEnemy(target.progress, target.boss));
-            kills++;
-            coins += target.boss ? 32 : 9;
-          }
-        }
+        final attack = hero.attack;
+        if (attack != null) _fire(heroSpot, .42, attack, heroClock, 0, cyan);
       }
       if (!lost && spawned >= total && invaders.isEmpty && active) {
-        if (wave >= 50) {
+        if (wave >= roundSpecs.length) {
           won = true;
           active = false;
           game.saveBattle(wave, elapsed, coins);
@@ -217,9 +209,8 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     }
     setState(() {
       coins -= 20;
-      final roll = random.nextDouble();
-      final rank = roll < .012 ? Rank.legendary : roll < .09 ? Rank.epic : roll < .32 ? Rank.rare : Rank.common;
-      final entry = allyPool[random.nextInt(allyPool.length)];
+      final rank = Rank.roll(random);
+      final entry = rank.pick(random);
       defenders.add(Defender(entry, rank, position: _randomAllyPosition()));
       selectedDefenderIndex = defenders.length - 1;
       game.tap();
@@ -231,7 +222,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     if (selectedForCombine.length != 3) return false;
     final chosen = selectedForCombine.map((i) => defenders[i]).toList();
     final first = chosen.first;
-    return first.rank != Rank.legendary &&
+    return first.rank != Rank.mythic &&
         chosen.every((unit) => unit.type == first.type && unit.rank == first.rank);
   }
 
@@ -245,7 +236,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       indices.fold<double>(0, (sum, i) => sum + defenders[i].position.dx) / 3,
       indices.fold<double>(0, (sum, i) => sum + defenders[i].position.dy) / 3,
     );
-    final entry = allyPool[random.nextInt(allyPool.length)];
+    final entry = nextRank.pick(random);
     setState(() {
       for (final index in indices.reversed) {
         defenders.removeAt(index);
@@ -269,7 +260,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       selectedForCombine.add(i);
     });
     if (selectedForCombine.length==3 && !canCombine) {
-      flash(t('전설을 제외한 같은 종류·등급 3기를 선택하세요','Select 3 identical units below legendary'));
+      flash(t('신화를 제외한 같은 종류·등급 3기를 선택하세요','Select 3 identical units below mythic'));
     }
   }
 
@@ -277,6 +268,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     modal = true;
     await popup(context,heroName(game,hero),Column(children:[
       characterTile(game.character(hero.spriteId), side: 96),
+      Text(heroAttackLabel(game, hero)),
       Text(ability(game,hero)), const SizedBox(height: 12),
       Text(t('12시 고정 영웅 · 소환 및 조합 제외','Fixed hero · Cannot summon or merge'),style:const TextStyle(color:amber)),
     ]));
@@ -291,15 +283,14 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
         final level = upgradeLevels[group.index];
         final price = group.costAt(level);
         final names = [for (final unit in allyPool) if (unit.weapon == group) unit.label(game)];
-        final enabled = true;
         return ListTile(contentPadding:EdgeInsets.zero,
           title:Text('${groupName(game,group)}  Lv.$level',style:const TextStyle(fontSize:16)),
-          subtitle:Text(names.isEmpty ? t('적용 대상 유닛 추가 예정', 'No units available yet') : names.join(' · ')),
-          trailing:TextButton(onPressed:enabled && coins>=price ? (){
+          subtitle:Text(names.join(' · ')),
+          trailing:TextButton(onPressed:coins>=price ? (){
             setState(() { coins-=price; upgradeLevels[group.index]++; });
             game.tap();
             refresh((){});
-          }:null,child:Text(enabled ? t('$price 골드','$price Gold') : t('준비 중','Locked'))));
+          }:null,child:Text(t('$price 골드','$price Gold'))));
       }),
     ])));
     modal = false;
@@ -341,11 +332,35 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       SizedBox(height:w*.022,child:meter(n/max,color)),
     ]));
 
+  Future<void> waveInfo() async {
+    final spec = roundSpecs[wave - 1];
+    modal = true;
+    try {
+      await popup(context, 'WAVE $wave / ${roundSpecs.length}', Column(children: [
+        for (final enemy in [if (spec.boss) roundSpecs[wave - 2], spec])
+          ListTile(
+            title: Text('${enemy.boss && !game.english ? "보스 · " : ""}${t(enemy.name, enemy.boss ? "Boss" : "Enemy")} · ${enemy.size.label(game)}'),
+            subtitle: Text('HP ${enemy.hp}  ·  ${t("보호막", "Shield")} ${enemy.shield}\n'
+                '${t("방어력", "Armor")} ${enemy.armor}'),
+          ),
+        const Divider(),
+        sizeGuide(game),
+      ]));
+    } finally {
+      modal = false;
+    }
+  }
+
   Widget hud(double w) => Column(children:[
     SizedBox(height:w*.103, child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       SizedBox(width:w*.12,child:press(t('일시정지','Pause'),pause,
         tile(game.atlas,const Rect.fromLTRB(15,779,73,828),fit:BoxFit.fill))),
-      Expanded(flex:5,child:frame(Center(child:label('WAVE $wave / 50',w*.046)))),
+      Expanded(flex:5,child:press(t('웨이브 정보','Wave info'),waveInfo,
+        frame(Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Flexible(child: label('WAVE $wave / ${roundSpecs.length}', w*.046)),
+          const SizedBox(width: 4),
+          Icon(Icons.info_outline, color: cream, size: w*.04),
+        ])))),
       Expanded(flex:3,child:frame(Row(children:[
         tile(game.atlas,const Rect.fromLTRB(282,786,306,819),side:w*.044),
         Expanded(child:label(clock(elapsed),w*.042)),
@@ -409,7 +424,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       Expanded(flex:3,child:artButton(game,const Rect.fromLTRB(209,1479,349,1531),
         '조합','Merge',(){
           if (canCombine) { combineSelected(); }
-          else { flash(t('같은 종류·등급 3기를 선택하세요 (전설 제외)','Select 3 matching units below legendary')); }
+          else { flash(t('같은 종류·등급 3기를 선택하세요 (신화 제외)','Select 3 matching units below mythic')); }
         },icon:Icons.swap_horiz)),
       Expanded(flex:3,child:artButton(game,const Rect.fromLTRB(354,1479,493,1531),
         '강화','Upgrade',upgrade,icon:Icons.hardware)),
@@ -423,7 +438,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     }
     if (selectedDefenderIndex < 0) return t('영웅 터치 · 아군 드래그 이동','Tap hero · Drag allies to move');
     final unit = defenders[selectedDefenderIndex];
-    final damage = unit.damage + upgradeLevels[unit.weapon.index]*40;
+    final damage = unit.attack.label(game, upgrades: upgradeLevels[unit.weapon.index]);
     return '${rankName(game,unit.rank)} ${unit.type.label(game)}   ${t('공격','ATK')} $damage   ${t('사거리','Range')} ${(unit.range*100).round()}%';
   }
 

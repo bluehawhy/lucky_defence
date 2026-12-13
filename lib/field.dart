@@ -77,8 +77,11 @@ class FieldPainter extends CustomPainter {
       final at=onRoad(p)*w;
       final h=w*(enemy.boss ? .123 : .082);
       sprite(c,game.cast,enemyPortrait,at,h,flip:p<.25 || p>.75);
-      bar(c,at-Offset(0,h*.55),h*.70,(enemy.totalHealth/enemy.maxTotal).clamp(0.0,1.0).toDouble(),
-        enemy.boss ? amber : red);
+      final healthAt = at - Offset(0, h*.55);
+      bar(c, healthAt, h*.70, enemy.hp / enemy.maxHp, enemy.boss ? amber : red);
+      if (enemy.shield > 0) {
+        bar(c, healthAt - const Offset(0, 5), h*.70, enemy.shield / enemy.maxShield, cyan);
+      }
     }
     for (final enemy in fadingEnemies) {
       final age = DateTime.now().difference(enemy.at).inMilliseconds;
@@ -101,7 +104,7 @@ class FieldPainter extends CustomPainter {
       final image = game.character(unit.type.spriteId);
       sprite(c, image, imageBounds(image), at, extent, flip: at.dx<w*.5);
       bar(c,at-Offset(0,extent*.54),extent*.56,1,
-        unit.rank==Rank.common ? const Color(0xff9cea79) : unit.rank.color);
+        unit.rank.color);
     }
     if(game.high && phase<1) {
       for (final bolt in bolts) {

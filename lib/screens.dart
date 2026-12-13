@@ -100,6 +100,17 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
         ])),
   ]);
 
+  Widget _unitEntry(Rank rank, AllySpec unit) {
+    final attack = rank.attacks[unit.spriteId]!;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: characterTile(game.character(unit.spriteId), side: 42),
+      title: Text(unit.label(game)),
+      subtitle: Text('${groupName(game, unit.weapon)}\n'
+          '${attack.label(game)}  ·  ${t("강화", "Upgrade")} +${attack.bonus}'),
+    );
+  }
+
   void guide({bool summon = false}) {
     game.tap();
     popup(context, summon ? t('소환','Summon') : t('유닛 도감','Collection'),
@@ -107,10 +118,14 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
         Text(t('전투 중 20골드로 아군 1기를 소환합니다. 같은 종류·등급 3기를 조합하면 다음 등급 1기가 무작위로 나옵니다.',
           'Summon one ally for 20 gold in battle. Merge three identical allies of the same rank for a random ally one rank higher.')),
         const SizedBox(height: 9),
-        label(t('일반 68% · 희귀 23% · 정예 7.8% · 전설 1.2%', 'Common 68% · Rare 23% · Elite 7.8% · Legend 1.2%'), 16, amber),
-        for (final unit in allyPool) ListTile(
-          leading: characterTile(game.character(unit.spriteId), side: 46),
-          title: Text(unit.label(game)), subtitle: Text(groupName(game,unit.weapon))),
+        Text(t('보호막을 먼저 깎고, 남은 피해에서 방어력을 뺀 뒤 크기별 배율을 적용합니다.','Shields absorb first, then armor and size apply.')),
+        const SizedBox(height: 6),
+        sizeGuide(game),
+        for (final rank in Rank.values) ...[
+          const Divider(),
+          label('${rankName(game, rank)}  ${rank.chance}  ·  ${game.t("각", "each")} ${rank.individualChance}', 18, rank.color),
+          for (final unit in rank.units) _unitEntry(rank, unit),
+        ],
         if (summon) SizedBox(height: 55, child: button(t('생존 전투 시작','Start battle'), () {
           Navigator.pop(context);
           open(SurvivalScreen(game));
@@ -121,7 +136,7 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
               'One hero guards the north at the start. Heroes cannot be summoned or merged.')),
           for (final hero in heroes) ListTile(
             leading: characterTile(game.character(hero.spriteId), side: 45),
-            title: Text(heroName(game,hero)), subtitle: Text(ability(game,hero))),
+            title: Text(heroName(game,hero)), subtitle: Text("${heroAttackLabel(game, hero)}\n${ability(game,hero)}")),
         ]
       ]));
   }
@@ -265,3 +280,11 @@ class SettingsPage extends StatelessWidget {
 }
 const steelLine = Color(0xff976d54);
 
+
+Widget sizeGuide(GameData game) => Column(children: [
+  label(EnemySize.values.map((size) => size.label(game)).join(' / '), 16, amber),
+  for (final type in [DamageType.concussive, DamageType.explosive])
+    label('${type.label(game)}  ${EnemySize.values.map((size) => '${(type.multiplier(size)*100).round()}%').join(' / ')}', 15),
+  label(game.t('일반형과 방어 무시는 모든 크기에 100%',
+      'Normal and piercing deal 100% to all sizes'), 15),
+]);
