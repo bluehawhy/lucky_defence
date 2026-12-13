@@ -6,9 +6,9 @@ import 'package:flutter/material.dart';
 
 void main() => runApp(const LuckyDefenseApp());
 
-const Color bg = Color(0xFF090D12);
-const Color panel = Color(0xFF161C22);
-const Color steel = Color(0xFF77818A);
+const Color bg = Color(0xFF100E29);
+const Color panel = Color(0xFF25203F);
+const Color steel = Color(0xFFD5AA62);
 const Color cyan = Color(0xFF69D8E7);
 const Color amber = Color(0xFFD7B36A);
 const Color red = Color(0xFFDC6964);
@@ -258,11 +258,13 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
   String notice = '아군은 벙커 안쪽에서 이동하고, 적은 외곽 경로를 따라 진입합니다.';
   bool music = true, sound = true, vibration = true;
   ui.Image? pixelSheet;
+  ui.Image? battleBackground;
 
   @override
   void initState() {
     super.initState();
     _loadPixelSheet();
+    _loadBattleBackground();
     hero = heroes[random.nextInt(heroes.length)];
     coins += hero.startMinerals;
     timer = Timer.periodic(const Duration(milliseconds: 350), (_) => tick());
@@ -272,6 +274,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
   void dispose() {
     timer?.cancel();
     pixelSheet?.dispose();
+    battleBackground?.dispose();
     super.dispose();
   }
 
@@ -289,6 +292,17 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
     } catch (_) {
       // 에셋 로딩 실패 시 기존 기호 렌더링을 사용합니다.
     }
+  }
+
+  Future<void> _loadBattleBackground() async {
+    try {
+      final data = await rootBundle.load('assets/backgrounds/pixel-battlefield.webp');
+      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+      final frame = await codec.getNextFrame();
+      codec.dispose();
+      if (!mounted) { frame.image.dispose(); return; }
+      setState(() => battleBackground = frame.image);
+    } catch (_) {}
   }
 
   Offset _clampToFriendlyZone(Offset normalized) {
@@ -718,7 +732,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
             onTapUp: _arenaTap,
             onPanStart: _arenaPanStart,
             onPanUpdate: _arenaPanUpdate,
-            child: CustomPaint(painter: BattleMapPainter(defenders, invaders, wave, elapsed, hero.name, hero.faction, paused, selectedDefenderIndex, pixelSheet)),
+            child: CustomPaint(painter: BattleMapPainter(defenders, invaders, wave, elapsed, hero.name, hero.faction, paused, selectedDefenderIndex, pixelSheet, battleBackground)),
           )),
           Positioned(left: 9, top: 9, child: tag('작전 ' + wave.toString().padLeft(2, '0'), cyan)),
           Positioned(right: 9, top: 9, child: tag('적 ' + invaders.length.toString() + '  ·  처치 ' + kills.toString(), const Color(0xFFD1D7D9))),
@@ -881,7 +895,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
 }
 
 class BattleMapPainter extends CustomPainter {
-  BattleMapPainter(this.defenders, this.invaders, this.wave, this.elapsed, this.heroName, this.heroFaction, this.paused, this.selectedIndex, this.pixelSheet);
+  BattleMapPainter(this.defenders, this.invaders, this.wave, this.elapsed, this.heroName, this.heroFaction, this.paused, this.selectedIndex, this.pixelSheet, this.battleBackground);
   final List<Defender> defenders;
   final List<Invader> invaders;
   final int wave;
@@ -891,61 +905,19 @@ class BattleMapPainter extends CustomPainter {
   final bool paused;
   final int selectedIndex;
   final ui.Image? pixelSheet;
+  final ui.Image? battleBackground;
 
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    canvas.drawRect(rect, Paint()..shader = const LinearGradient(
-      begin: Alignment.topCenter, end: Alignment.bottomCenter,
-      colors: [Color(0xFF111820), Color(0xFF252B2D), Color(0xFF11171A)],
-      stops: [0, .48, 1],
-    ).createShader(rect));
-    for (var i = 0; i < 44; i++) {
-      final x = (math.sin(i * 31.7) * .5 + .5) * size.width;
-      final y = (math.cos(i * 17.9) * .5 + .5) * size.height;
-      canvas.drawCircle(Offset(x, y), (i % 3 + 1).toDouble(), Paint()..color = const Color(0xFFB9C2C5).withValues(alpha: .08 + (i % 4) * .025));
-    }
-
     final center = Offset(size.width * .5, size.height * .54);
     final rx = size.width * .43, ry = size.height * .42;
-    Path diamond(double scale) => Path()
-      ..moveTo(center.dx, center.dy - ry * scale)
-      ..lineTo(center.dx + rx * scale, center.dy)
-      ..lineTo(center.dx, center.dy + ry * scale)
-      ..lineTo(center.dx - rx * scale, center.dy)
-      ..close();
-
-    canvas.drawPath(diamond(1), Paint()..color = const Color(0xFF3C4241));
-    canvas.drawPath(diamond(.94), Paint()..color = const Color(0xFF545A58));
-    canvas.drawPath(diamond(.90), Paint()..color = const Color(0xFF676A66));
-    canvas.drawPath(diamond(.84), Paint()..color = const Color(0xFF424846));
-    canvas.drawPath(diamond(.81), Paint()..color = const Color(0xFF353D3D));
-
-    final outer = Paint()..color = const Color(0xFF9BA19F)..style = PaintingStyle.stroke..strokeWidth = 4;
-    canvas.drawPath(diamond(1), outer);
-    canvas.drawPath(diamond(.94), Paint()..color = const Color(0xFF272D30)..style = PaintingStyle.stroke..strokeWidth = 3);
-    canvas.drawPath(diamond(.81), Paint()..color = const Color(0xFF929895)..style = PaintingStyle.stroke..strokeWidth = 3);
-    canvas.drawPath(diamond(.73), Paint()..color = const Color(0xFF58625F)..style = PaintingStyle.stroke..strokeWidth = 1.5);
-
-    final floor = Paint()..color = const Color(0xFF1B2324).withValues(alpha: .42)..strokeWidth = 1;
-    for (var i = 0; i < 115; i++) {
-      final x = (math.sin(i * 12.31) * .5 + .5) * size.width;
-      final y = (math.cos(i * 6.79) * .5 + .5) * size.height;
-      final p = Offset(x, y);
-      if (diamond(1).contains(p)) {
-        canvas.drawLine(p, p + Offset((i % 8 + 2).toDouble(), (i % 5 - 2).toDouble()), floor);
-      }
+    if (battleBackground != null) {
+      final img = battleBackground!;
+      canvas.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), rect, Paint()..filterQuality = FilterQuality.none);
+    } else {
+      canvas.drawRect(rect, Paint()..color = const Color(0xFF17132D));
     }
-
-    for (var i = 0; i < 4; i++) {
-      final t = i / 4;
-      final p = diamondPoint(center, rx * .9, ry * .9, t);
-      drawBunker(canvas, p, i.isEven);
-    }
-
-    final orbit = Paint()..color = const Color(0xFF9BBBA8).withValues(alpha: .6)..style = PaintingStyle.stroke..strokeWidth = 1.5;
-    canvas.drawCircle(center, size.width * .20, orbit);
-    canvas.drawCircle(center, size.width * .135, Paint()..color = const Color(0xFF737E79).withValues(alpha: .5)..style = PaintingStyle.stroke..strokeWidth = 1);
 
     final heroAt = Offset(center.dx, center.dy - size.height * .255);
     if (pixelSheet != null) {
