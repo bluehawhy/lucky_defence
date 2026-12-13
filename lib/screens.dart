@@ -285,6 +285,6 @@ Widget sizeGuide(GameData game) => Column(children: [
   label(EnemySize.values.map((size) => size.label(game)).join(' / '), 16, amber),
   for (final type in [DamageType.concussive, DamageType.explosive])
     label('${type.label(game)}  ${EnemySize.values.map((size) => '${(type.multiplier(size)*100).round()}%').join(' / ')}', 15),
-  label(game.t('일반형과 방어 무시는 모든 크기에 100%',
+  label(game.t('표준형과 관통형은 모든 크기에 100%',
       'Normal and piercing deal 100% to all sizes'), 15),
 ]);

@@ -19,7 +19,7 @@ extension SizeLabel on EnemySize {
 
 extension TypeLabel on DamageType {
   String label(GameData game) => game.t(
-      const ['일반형', '진동형', '폭발형', '방어 무시'][index],
+      const ['표준형', '제압형', '파쇄형', '관통형'][index],
       const ['Normal', 'Concussive', 'Explosive', 'Piercing'][index]);
 }
 
@@ -75,13 +75,13 @@ const List<Hero> heroes = [
   Hero('H01', '철갑 대장 로크', Faction.frontier, '개척단 보병 무기 공업 적용. 개척 사수 12기 보유 시 골드 200'),
   Hero('H02', '별무리 검객 루나', Faction.crystal, '수정회 기본 공업 4단계'),
   Hero('H03', '포자 사제 모아', Faction.colony, '균사 군락 기본 공업 3단계, 시작 골드 +30', startGold: 30),
-  Hero('H04', '황무지 지휘관 바론', Faction.frontier, '유니크 출현 확률 감소, 히든 이상 확률 2배'),
+  Hero('H04', '황무지 지휘관 바론', Faction.frontier, '특수 출현 확률 감소, 비밀 이상 확률 2배'),
   Hero('H05', '고철술사 토토', Faction.drifters, '유랑단 기본 공업 4단계, 시작 골드 +10', startGold: 10),
   Hero('H06', '바위 거인 그론', Faction.colony, '군락 공업 적용. 바위 거인 보유 시 1기 추가'),
   Hero('H07', '틈새 검객 시프', Faction.drifters, '유랑단 공업 적용. 군락·수정회 조합 효과'),
   Hero('H08', '수정 방패 아르카', Faction.crystal, '수정회 기본 공업 3단계, 시작 골드 +30', startGold: 30),
   Hero('H09', '개척 장군 베르크', Faction.frontier, '개척단 기본 공업 3단계, 시작 골드 +30', startGold: 30),
-  Hero('H10', '잠복 사냥꾼 니아', Faction.colony, '커먼·노멀 등장 확률 변경'),
+  Hero('H10', '잠복 사냥꾼 니아', Faction.colony, '초급·일반 등장 확률 변경'),
   Hero('H11', '추적자 키오', Faction.colony, '잠복 사냥꾼 획득 시 골드 20'),
   Hero('H12', '균열 군주 노바', Faction.drifters, '모든 유닛 기본 공업 2단계, 시작 골드 +50', startGold: 50),
   Hero('H13', '광휘술사 세라', Faction.crystal, '수정 돌격수 획득 시 골드 25'),

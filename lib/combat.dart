@@ -130,43 +130,43 @@ const roundSpecs = <EnemySpec>[
 ];
 
 enum Rank {
-  common('커먼', 'Common', 45000, {
+  common('초급', 'Common', 45000, {
     'S02': Attack(2, 2, DamageType.concussive, 22, hits: 2),
     'S05': Attack(2, 2, DamageType.normal, 22),
     'S03': Attack(2, 2, DamageType.explosive, 22, hits: 2),
     'S08': Attack(2, 2, DamageType.piercing, 30),
   }),
-  normal('노멀', 'Normal', 28920, {
+  normal('일반', 'Normal', 28920, {
     'S01': Attack(6, 6, DamageType.concussive, 15),
     'S06': Attack(3, 3, DamageType.normal, 15),
     'S04': Attack(7, 7, DamageType.explosive, 22),
     'S07': Attack(5, 5, DamageType.piercing, 30),
   }),
-  rare('레어', 'Rare', 16920, {
+  rare('희귀', 'Rare', 16920, {
     'S01': Attack(12, 12, DamageType.concussive, 15),
     'S08': Attack(7, 7, DamageType.normal, 15),
     'S03': Attack(13, 13, DamageType.explosive, 22),
     'S09': Attack(8, 8, DamageType.piercing, 22),
   }),
-  unique('유니크', 'Unique', 5500, {
+  unique('특수', 'Unique', 5500, {
     'S07': Attack(14, 14, DamageType.concussive, 22, hits: 2),
     'S05': Attack(14, 14, DamageType.normal, 15),
     'S10': Attack(12, 12, DamageType.explosive, 15, hits: 2),
     'S04': Attack(21, 21, DamageType.piercing, 30),
   }),
-  hidden('히든', 'Hidden', 1200, {
+  hidden('비밀', 'Hidden', 1200, {
     'S07': Attack(36, 36, DamageType.concussive, 10),
     'S06': Attack(43, 43, DamageType.normal, 15),
     'S03': Attack(40, 40, DamageType.explosive, 15),
     'S02': Attack(42, 42, DamageType.piercing, 30),
   }),
-  epic('에픽', 'Epic', 2400, {
+  epic('영웅', 'Epic', 2400, {
     'S09': Attack(50, 50, DamageType.concussive, 8, hits: 2),
     'S08': Attack(70, 70, DamageType.normal, 15),
     'S04': Attack(58, 58, DamageType.explosive, 9),
     'S10': Attack(74, 74, DamageType.piercing, 22),
   }),
-  legendary('레전더리', 'Legendary', 52, {
+  legendary('전설', 'Legendary', 52, {
     'S09': Attack(115, 115, DamageType.concussive, 8),
     'S05': Attack(110, 110, DamageType.normal, 15),
     'S10': Attack(48, 48, DamageType.explosive, 15),
