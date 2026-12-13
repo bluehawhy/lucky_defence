@@ -185,6 +185,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
         if (attack != null) _fire(heroSpot, .42, attack, heroClock, 0, cyan);
       }
       if (!lost && spawned >= total && invaders.isEmpty && active) {
+        game.completeWave(wave);
         if (wave >= roundSpecs.length) {
           won = true;
           active = false;
@@ -313,6 +314,11 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       const SizedBox(height: 14),
       SizedBox(height:54,child: button(active ? t('계속하기','Resume') : t('다시 시작','Retry'),(){
         if (active) { pause(); } else {
+          if (!game.useEnergy()) {
+            flash(t('행동력이 부족합니다. 10분마다 1개가 회복됩니다.',
+                'Not enough energy. One recovers every 10 minutes.'));
+            return;
+          }
           Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => SurvivalScreen(game)));
         }
       },gold:true)),

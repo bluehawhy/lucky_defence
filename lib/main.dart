@@ -42,12 +42,17 @@ class LuckyDefenseApp extends StatelessWidget {
 String clock(double t) => '${(t ~/ 60).toString().padLeft(2, '0')}:${(t.toInt() % 60).toString().padLeft(2, '0')}';
 
 class GameData extends ChangeNotifier {
+  static const maxEnergy = 10;
+  static const energyRecovery = Duration(minutes: 10);
+
   SharedPreferences? prefs;
   final musicPlayer = AudioPlayer();
   final effects = AudioPlayer();
+  Timer? _energyTimer;
   bool music = true, sound = true, vibration = true, high = true, english = false;
   bool started = false, disposed = false;
-  int bestWave = 0, seconds = 0, gold = 120;
+  int bestWave = 0, seconds = 0, gold = 120, experience = 0, energy = maxEnergy;
+  int _energyUpdatedAt = 0;
   late ui.Image atlas, board, cast;
   final _images = <String, ui.Image>{};
 
@@ -84,6 +89,11 @@ class GameData extends ChangeNotifier {
       gold = p.getInt('lastGold') ?? 120;
       bestWave = p.getInt('wave') ?? 0;
       seconds = p.getInt('seconds') ?? 0;
+      experience = p.getInt('experience') ?? bestWave;
+      energy = p.getInt('energy') ?? maxEnergy;
+      _energyUpdatedAt = p.getInt('energyUpdatedAt') ?? DateTime.now().millisecondsSinceEpoch;
+      refreshEnergy(notify: false);
+      _energyTimer = Timer.periodic(const Duration(minutes: 1), (_) => refreshEnergy());
     } catch (e) { debugPrint('Preferences: $e'); }
   }
 
@@ -110,6 +120,55 @@ class GameData extends ChangeNotifier {
       prefs?.setInt('seconds', seconds);
     }
     notifyListeners();
+  }
+
+  int xpAtLevel(int level) => 5 * level * (level - 1);
+
+  int get level {
+    var value = 1;
+    while (experience >= xpAtLevel(value + 1)) {
+      value++;
+    }
+    return value;
+  }
+
+  int get levelProgress => experience - xpAtLevel(level);
+  int get levelProgressMax => 10 * level;
+  double get levelProgressRatio => levelProgress / levelProgressMax;
+
+  void completeWave(int wave) {
+    experience += wave;
+    prefs?.setInt('experience', experience);
+    notifyListeners();
+  }
+
+  void refreshEnergy({bool notify = true}) {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (energy >= maxEnergy) {
+      _energyUpdatedAt = now;
+      prefs?.setInt('energyUpdatedAt', _energyUpdatedAt);
+      return;
+    }
+    final elapsed = now - _energyUpdatedAt;
+    final recovered = elapsed ~/ energyRecovery.inMilliseconds;
+    if (recovered <= 0) return;
+    energy = math.min(maxEnergy, energy + recovered);
+    _energyUpdatedAt = energy == maxEnergy
+        ? now
+        : _energyUpdatedAt + recovered * energyRecovery.inMilliseconds;
+    prefs?.setInt('energy', energy);
+    prefs?.setInt('energyUpdatedAt', _energyUpdatedAt);
+    if (notify) notifyListeners();
+  }
+
+  bool useEnergy() {
+    refreshEnergy(notify: false);
+    if (energy <= 0) return false;
+    energy--;
+    prefs?.setInt('energy', energy);
+    prefs?.setInt('energyUpdatedAt', _energyUpdatedAt);
+    notifyListeners();
+    return true;
   }
 
   void setting(String key, bool value) {
@@ -145,6 +204,7 @@ class GameData extends ChangeNotifier {
   @override
   void dispose() {
     disposed = true;
+    _energyTimer?.cancel();
     for (final image in _images.values) { image.dispose(); }
     effects.dispose();
     musicPlayer.dispose();

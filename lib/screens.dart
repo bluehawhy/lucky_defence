@@ -70,6 +70,17 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
   }
 
+  void startBattle() {
+    if (!game.useEnergy()) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(t('행동력이 부족합니다. 10분마다 1개가 회복됩니다.',
+            'Not enough energy. One recovers every 10 minutes.')),
+      ));
+      return;
+    }
+    open(SurvivalScreen(game));
+  }
+
   Widget welcome(double w, double h) => Stack(fit: StackFit.expand, children: [
     if (illustrated) ...[
       tile(game.atlas, const Rect.fromLTRB(313,6,431,52),fit:BoxFit.cover),
@@ -128,7 +139,7 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
         ],
         if (summon) SizedBox(height: 55, child: button(t('생존 전투 시작','Start battle'), () {
           Navigator.pop(context);
-          open(SurvivalScreen(game));
+          startBattle();
         }, gold: true))
         else ...[
           const Divider(), label(t('고정 영웅 22종','22 heroes'), 22, amber),
@@ -160,15 +171,17 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
             tile(game.atlas,const Rect.fromLTRB(530,12,610,90),side:w*.105),
             const SizedBox(width: 5),
             Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Flexible(child: label(t('수호대장','Captain'), w*.045)),
-              Flexible(child: label('WAVE ${game.bestWave}',w*.034,amber)),
+              Flexible(child: label('${t('수호대장','Captain')}  LV. ${game.level}', w*.04)),
+              Flexible(child: label('${t('경험치','EXP')} ${game.levelProgress} / ${game.levelProgressMax}',w*.028,amber)),
+              SizedBox(height:w*.017,width:double.infinity,child:meter(game.levelProgressRatio,cyan)),
             ])),
           ]),pad:7)),
           SizedBox(width:w*.03),
-          Expanded(flex: 4, child: Tooltip(message: t('최근 전투 골드','Last battle gold'),
+          Expanded(flex: 4, child: Tooltip(message: t('행동력은 10분마다 1개 회복됩니다. 전투 시작마다 1개를 사용합니다.',
+              'One energy recovers every 10 minutes. Starting a battle uses one.'),
             child: SizedBox(height:w*.112,child: frame(Row(children:[
-              tile(game.atlas,const Rect.fromLTRB(789,34,820,64),side:w*.055),
-              Expanded(child: label('${game.gold}',w*.05)),
+              const Icon(Icons.bolt,color:amber),
+              Expanded(child: label('${game.energy} / ${GameData.maxEnergy}',w*.045)),
             ]),pad:8)))),
           SizedBox(width:w*.02),
           SizedBox.square(dimension:w*.117, child: press(t('설정','Settings'), () => open(SettingsPage(game)),
@@ -186,7 +199,7 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
       ]))),
       SizedBox(height:w*.013),
       SizedBox(height:w*.226,width:double.infinity,child:artButton(game,const Rect.fromLTRB(529,560,1006,672),
-        '생존 전투 시작','Start battle',()=>open(SurvivalScreen(game)),gold:true,icon:Icons.shield)),
+        '생존 전투 시작','Start battle',startBattle,gold:true,icon:Icons.shield)),
       SizedBox(height:w*.012),
       SizedBox(height:w*.143,child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Expanded(child:artButton(game,const Rect.fromLTRB(530,678,762,749),'유닛 도감','Collection',()=>guide(),icon:Icons.menu_book)),
