@@ -179,12 +179,23 @@ const List<EnemySpec> roundSpecs = [
 ];
 
 class Defender {
-  Defender(this.name, this.symbol, this.rank, this.weapon, this.race);
+  Defender(this.name, this.symbol, this.rank, this.weapon, this.race, {required this.position});
   final String name, symbol;
   final Rank rank;
   final WeaponGroup weapon;
   final Race race;
+  Offset position;
   int level = 1;
+  double get range => switch (weapon) {
+        WeaponGroup.terranInfantry => .38,
+        WeaponGroup.terranVehicle => .43,
+        WeaponGroup.terranAir => .49,
+        WeaponGroup.zergMelee => .25,
+        WeaponGroup.zergMissile => .39,
+        WeaponGroup.zergAir => .48,
+        WeaponGroup.protossGround => .32,
+        WeaponGroup.protossAir => .48,
+      };
   int get damage => rank.baseDamage + (level - 1) * 80;
 }
 
@@ -234,7 +245,10 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
   final upgradeLevels = List<int>.filled(8, 0);
   late Hero hero;
   Timer? timer;
-  int coins = 120, wave = 1, core = 100, kills = 0;
+  int coins = 120, wave = 1, kills = 0;
+  static const int enemyLimit = 100;
+  int selectedDefenderIndex = -1;
+  Size _arenaSize = Size.zero;
   int spawned = 0, spawnTicks = 0, attackTicks = 0, elapsedTicks = 0;
   double elapsed = 0;
   bool active = true, paused = false, lost = false, won = false;
@@ -253,6 +267,103 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
   void dispose() {
     timer?.cancel();
     super.dispose();
+  }
+
+  Offset _clampToFriendlyZone(Offset normalized) {
+    if (_arenaSize.width <= 0 || _arenaSize.height <= 0) return const Offset(.5, .54);
+    final center = Offset(_arenaSize.width * .5, _arenaSize.height * .54);
+    final point = Offset(normalized.dx * _arenaSize.width, normalized.dy * _arenaSize.height);
+    final delta = point - center;
+    final distance = delta.distance;
+    final radius = _arenaSize.width * .185;
+    final bounded = distance > radius && distance > 0 ? center + delta * (radius / distance) : point;
+    return Offset(
+      (bounded.dx / _arenaSize.width).clamp(.03, .97).toDouble(),
+      (bounded.dy / _arenaSize.height).clamp(.03, .97).toDouble(),
+    );
+  }
+
+  Offset _randomAllyPosition() {
+    final angle = random.nextDouble() * math.pi * 2;
+    final radius = random.nextDouble() * .16;
+    final aspect = _arenaSize.height <= 0 ? 1.0 : _arenaSize.width / _arenaSize.height;
+    return _clampToFriendlyZone(Offset(.5 + math.cos(angle) * radius, .54 + math.sin(angle) * radius * aspect));
+  }
+
+  int _defenderAt(Offset localPosition) {
+    if (_arenaSize.width <= 0 || _arenaSize.height <= 0) return -1;
+    var bestIndex = -1;
+    var bestDistance = _arenaSize.width * .04;
+    for (var i = 0; i < defenders.length; i++) {
+      final unit = defenders[i];
+      final center = Offset(unit.position.dx * _arenaSize.width, unit.position.dy * _arenaSize.height);
+      final distance = (center - localPosition).distance;
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        bestIndex = i;
+      }
+    }
+    return bestIndex;
+  }
+
+  void _arenaTap(TapUpDetails details) {
+    if (paused || lost || won) return;
+    final index = _defenderAt(details.localPosition);
+    setState(() => selectedDefenderIndex = index);
+  }
+
+  void _arenaPanStart(DragStartDetails details) {
+    if (paused || lost || won) return;
+    final index = _defenderAt(details.localPosition);
+    if (index < 0) return;
+    setState(() {
+      selectedDefenderIndex = index;
+      defenders[index].position = _clampToFriendlyZone(Offset(
+        details.localPosition.dx / _arenaSize.width,
+        details.localPosition.dy / _arenaSize.height,
+      ));
+      notice = defenders[index].name + ' 이동 · 사거리 ' + (defenders[index].range * 100).round().toString() + '%';
+    });
+  }
+
+  void _arenaPanUpdate(DragUpdateDetails details) {
+    if (paused || lost || won || selectedDefenderIndex < 0 || selectedDefenderIndex >= defenders.length) return;
+    setState(() {
+      defenders[selectedDefenderIndex].position = _clampToFriendlyZone(Offset(
+        details.localPosition.dx / _arenaSize.width,
+        details.localPosition.dy / _arenaSize.height,
+      ));
+    });
+  }
+
+  Offset _enemyPosition(Invader enemy) {
+    const points = <Offset>[
+      Offset(.5, .1704), Offset(.8784, .54), Offset(.5, .9096),
+      Offset(.1216, .54), Offset(.5, .1704),
+    ];
+    final scaled = enemy.progress.clamp(0.0, 1.0) * 4;
+    final index = scaled.floor().clamp(0, 3);
+    return Offset.lerp(points[index], points[index + 1], scaled - index)!;
+  }
+
+  double _mapDistance(Offset a, Offset b) {
+    final aspectScale = _arenaSize.width <= 0 ? 1.0 : _arenaSize.height / _arenaSize.width;
+    final dx = a.dx - b.dx;
+    final dy = (a.dy - b.dy) * aspectScale;
+    return math.sqrt(dx * dx + dy * dy);
+  }
+
+  Invader? _nearestEnemyInRange(Offset position, double range) {
+    Invader? closest;
+    var closestDistance = double.infinity;
+    for (final enemy in invaders) {
+      final distance = _mapDistance(position, _enemyPosition(enemy));
+      if (distance <= range && distance < closestDistance) {
+        closest = enemy;
+        closestDistance = distance;
+      }
+    }
+    return closest;
   }
 
   void tick() {
@@ -283,34 +394,41 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
       for (final enemy in invaders) {
         enemy.progress += enemy.boss ? .005 : .009;
       }
-      final leaked = invaders.where((e) => e.progress >= 1).toList();
-      for (final enemy in leaked) {
-        invaders.remove(enemy);
-        core = math.max(0, core - (enemy.boss ? 5 : 1)).toInt();
-        notice = enemy.boss ? '보스가 방어선을 통과했습니다. 코어 피해!' : '적이 방어선을 통과했습니다.';
+      for (final enemy in invaders) {
+        if (enemy.progress >= 1) enemy.progress -= 1;
       }
-      if (attackTicks >= 3 && invaders.isNotEmpty) {
-        attackTicks = 0;
-        final target = invaders.reduce((a, b) => a.progress > b.progress ? a : b);
-        var totalDamage = defenders.fold<int>(0, (sum, unit) {
-          final upgrade = upgradeLevels[unit.weapon.index];
-          return sum + unit.damage + upgrade * 40;
-        });
-        if (hero.attacks) totalDamage += 600;
-        if (totalDamage > 0) target.hit(totalDamage);
-        if (target.totalHealth <= 0 || target.hp <= 0) {
-          invaders.remove(target);
-          kills++;
-          coins += target.boss ? 32 : 9;
-          notice = target.boss ? target.spec.name + ' 처치 · 코인 +32' : target.spec.name + ' 처치 · 코인 +9';
-        }
-      }
-      if (core <= 0) {
-        core = 0;
+      if (invaders.length >= enemyLimit) {
         lost = true;
         active = false;
-        notice = '방어선이 무너졌습니다.';
-      } else if (spawned >= total && invaders.isEmpty && active) {
+        notice = '적 수가 침투 한계 ' + enemyLimit.toString() + '기에 도달했습니다.';
+      }
+      if (!lost && attackTicks >= 3 && invaders.isNotEmpty) {
+        attackTicks = 0;
+        final damageByTarget = <Invader, int>{};
+        for (final unit in defenders) {
+          final target = _nearestEnemyInRange(unit.position, unit.range);
+          if (target != null) {
+            final damage = unit.damage + upgradeLevels[unit.weapon.index] * 40;
+            damageByTarget[target] = (damageByTarget[target] ?? 0) + damage;
+          }
+        }
+        if (hero.attacks) {
+          final heroTarget = _nearestEnemyInRange(const Offset(.5, .285), .42);
+          if (heroTarget != null) damageByTarget[heroTarget] = (damageByTarget[heroTarget] ?? 0) + 600;
+        }
+        for (final entry in damageByTarget.entries) {
+          final target = entry.key;
+          if (!invaders.contains(target)) continue;
+          target.hit(entry.value);
+          if (target.totalHealth <= 0 || target.hp <= 0) {
+            invaders.remove(target);
+            kills++;
+            coins += target.boss ? 32 : 9;
+            notice = target.boss ? target.spec.name + ' 처치 · 미네랄 +32' : target.spec.name + ' 처치 · 미네랄 +9';
+          }
+        }
+      }
+      if (!lost && spawned >= total && invaders.isEmpty && active) {
         if (wave >= 50) {
           won = true;
           active = false;
@@ -327,8 +445,8 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
   }
 
   void summon() {
-    if (coins < 20 || defenders.length >= 8 || lost || won) {
-      setState(() => notice = coins < 20 ? '미네랄이 부족합니다.' : '아군 배치 한도에 도달했습니다.');
+    if (coins < 20 || defenders.length >= 30 || lost || won) {
+      setState(() => notice = coins < 20 ? '미네랄이 부족합니다.' : '아군 30기 배치 한도에 도달했습니다.');
       return;
     }
     setState(() {
@@ -336,8 +454,9 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
       final roll = random.nextDouble();
       final rank = roll < .012 ? Rank.legendary : roll < .09 ? Rank.epic : roll < .32 ? Rank.rare : Rank.common;
       final entry = allyPool[random.nextInt(allyPool.length)];
-      defenders.add(Defender(entry.$1, entry.$2, rank, entry.$3, entry.$4));
-      notice = rank.label + ' ' + entry.$1 + ' 소환 성공';
+      defenders.add(Defender(entry.$1, entry.$2, rank, entry.$3, entry.$4, position: _randomAllyPosition()));
+      selectedDefenderIndex = defenders.length - 1;
+      notice = rank.label + ' ' + entry.$1 + ' 소환 성공 · 드래그해 이동';
     });
   }
 
@@ -373,7 +492,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
       hero = heroes[random.nextInt(heroes.length)];
       coins = 120 + hero.startMinerals;
       wave = 1;
-      core = 100;
+      selectedDefenderIndex = -1;
       kills = spawned = spawnTicks = attackTicks = elapsedTicks = 0;
       elapsed = 0;
       active = true;
@@ -419,6 +538,9 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
+    final contentWidth = math.max(1.0, math.min(width, 700.0) - 28).toDouble();
+    final fieldHeight = math.max(320.0, math.min(470.0, width * .95)).toDouble();
+    _arenaSize = Size(contentWidth, fieldHeight);
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -480,7 +602,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
         const SizedBox(width: 7),
         stat('생존 시간', formatTime(elapsed), const Color(0xFFD3D9DC)),
         const SizedBox(width: 7),
-        stat('코어', core.toString() + ' / 100', red),
+        stat('적 수', invaders.length.toString() + ' / ' + enemyLimit.toString(), red),
         const SizedBox(width: 7),
         stat('미네랄', coins.toString(), amber),
       ]);
@@ -498,14 +620,20 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
       );
 
   Widget arena(double width) => Container(
-        height: math.max(320.0, math.min(470.0, width * .95)).toDouble(),
+        height: _arenaSize.height,
         decoration: BoxDecoration(border: Border.all(color: const Color(0xFF78838A), width: 1.2), borderRadius: BorderRadius.circular(10), boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 18)]),
         clipBehavior: Clip.antiAlias,
         child: Stack(children: [
-          Positioned.fill(child: CustomPaint(painter: BattleMapPainter(defenders, invaders, wave, elapsed, hero.name, paused))),
+          Positioned.fill(child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: _arenaTap,
+            onPanStart: _arenaPanStart,
+            onPanUpdate: _arenaPanUpdate,
+            child: CustomPaint(painter: BattleMapPainter(defenders, invaders, wave, elapsed, hero.name, paused, selectedDefenderIndex)),
+          )),
           Positioned(left: 9, top: 9, child: tag('작전 ' + wave.toString().padLeft(2, '0'), cyan)),
           Positioned(right: 9, top: 9, child: tag('적 ' + invaders.length.toString() + '  ·  처치 ' + kills.toString(), const Color(0xFFD1D7D9))),
-          Positioned(left: 9, bottom: 9, child: tag('아군 이동 구역', const Color(0xFF8CC5A5))),
+          Positioned(left: 9, bottom: 9, child: tag('드래그 이동 · 선택 시 사거리', const Color(0xFF8CC5A5))),
           Positioned(right: 9, bottom: 9, child: tag('적 외곽 경로', const Color(0xFFE18471))),
           if (paused || lost || won)
             Positioned.fill(child: Container(
@@ -565,9 +693,9 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
           Row(children: [
             const Text('아군 방어 유닛', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
             const SizedBox(width: 7),
-            Text(defenders.length.toString() + ' / 8', style: const TextStyle(color: Color(0xFF9BA5AA), fontSize: 10)),
+            Text(defenders.length.toString() + ' / 30', style: const TextStyle(color: Color(0xFF9BA5AA), fontSize: 10)),
             const Spacer(),
-            const Text('영웅은 뽑기에 포함되지 않음', style: TextStyle(fontSize: 9, color: Color(0xFF9BA5AA))),
+            const Text('드래그 이동 · 영웅은 뽑기 제외', style: TextStyle(fontSize: 9, color: Color(0xFF9BA5AA))),
           ]),
           const SizedBox(height: 8),
           if (defenders.isEmpty)
@@ -583,6 +711,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
                   Text(u.rank.label, style: TextStyle(fontSize: 8, color: u.rank.color, fontWeight: FontWeight.w800)),
                   Text(u.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9)),
                   Text('공격 ' + u.damage.toString(), style: const TextStyle(fontSize: 8, color: Color(0xFFADB7BC))),
+                  Text('사거리 ' + (u.range * 100).round().toString() + '%', style: const TextStyle(fontSize: 8, color: Color(0xFF8FC7B2))),
                 ]),
               );
             }).toList()),
@@ -636,13 +765,14 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
 }
 
 class BattleMapPainter extends CustomPainter {
-  BattleMapPainter(this.defenders, this.invaders, this.wave, this.elapsed, this.heroName, this.paused);
+  BattleMapPainter(this.defenders, this.invaders, this.wave, this.elapsed, this.heroName, this.paused, this.selectedIndex);
   final List<Defender> defenders;
   final List<Invader> invaders;
   final int wave;
   final double elapsed;
   final String heroName;
   final bool paused;
+  final int selectedIndex;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -704,10 +834,13 @@ class BattleMapPainter extends CustomPainter {
 
     for (var i = 0; i < defenders.length; i++) {
       final u = defenders[i];
-      final angle = elapsed * .16 + i * math.pi * 2 / math.max(1, defenders.length);
-      final radius = size.width * (.115 + (i % 3) * .025);
-      final p = center + Offset(math.cos(angle) * radius, math.sin(angle) * radius * .7);
-      drawUnit(canvas, p, 9 + u.level.clamp(0, 6).toDouble(), u.rank.color, u.symbol);
+      final p = Offset(u.position.dx * size.width, u.position.dy * size.height);
+      if (i == selectedIndex) {
+        final range = u.range * size.width;
+        canvas.drawCircle(p, range, Paint()..color = u.rank.color.withValues(alpha: .08));
+        canvas.drawCircle(p, range, Paint()..color = u.rank.color.withValues(alpha: .75)..style = PaintingStyle.stroke..strokeWidth = 1.5);
+      }
+      drawUnit(canvas, p, 9 + u.level.clamp(0, 6).toDouble(), u.rank.color, u.symbol, label: i == selectedIndex ? u.name : null);
     }
 
     for (final enemy in invaders) {
@@ -721,9 +854,7 @@ class BattleMapPainter extends CustomPainter {
       canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(bar.left, bar.top, bar.width * ratio, bar.height), const Radius.circular(2)), Paint()..color = color);
     }
 
-    final coreDot = center;
-    canvas.drawCircle(coreDot, 8, Paint()..color = const Color(0xFF88928D)..style = PaintingStyle.stroke..strokeWidth = 2);
-    canvas.drawCircle(coreDot, 2, Paint()..color = const Color(0xFFD4B16A));
+    drawText(canvas, '적 수 한계 도달 시 패배', Offset(size.width * .5, center.dy + 18), const Color(0xFFC2C9C8), 8, false);
     if (paused) {
       canvas.drawRect(rect, Paint()..color = const Color(0x55000000));
     }
