@@ -53,7 +53,6 @@ extension WeaponInfo on WeaponGroup {
         WeaponGroup.crystalGround => '수정회 지상 무기',
         WeaponGroup.crystalAir => '수정회 공중 무기',
       };
-  bool get costKnown => index == 0 || index == 3 || index == 6 || index == 7;
   int costAt(int level) => 25 + 5 * level;
 }
 

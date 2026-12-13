@@ -285,10 +285,10 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
         final level = upgradeLevels[group.index];
         final price = group.costAt(level);
         final names = [for(int i=0;i<allyPool.length;i++) if (allyPool[i].$3==group) allyName(game,i)];
-        final enabled = group.costKnown && names.isNotEmpty;
+        final enabled = true;
         return ListTile(contentPadding:EdgeInsets.zero,
           title:Text('${groupName(game,group)}  Lv.$level',style:const TextStyle(fontSize:16)),
-          subtitle:Text(names.join(' · ')),
+          subtitle:Text(names.isEmpty ? t('적용 대상 유닛 추가 예정', 'No units available yet') : names.join(' · ')),
           trailing:TextButton(onPressed:enabled && coins>=price ? (){
             setState(() { coins-=price; upgradeLevels[group.index]++; });
             game.tap();
