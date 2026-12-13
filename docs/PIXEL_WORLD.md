@@ -5,7 +5,9 @@
 - 16비트 아케이드 전략 게임처럼 작은 화면에서도 구분되는 짧은 이름을 사용합니다.
 - 진영 색과 장비 실루엣을 캐릭터 식별 기준으로 삼습니다.
 - 기존 게임의 고유명사, 종족명, 유닛명을 사용하지 않습니다.
-- 아군 8종은 `assets/sprites/allies.png`에 목록 순서대로 4열 2행으로 배치합니다. 영웅과 적은 `assets/sprites/pixel-roster-sample.png`의 대표 이미지를 공유합니다.
+- [캐릭터 도감](../design/samples/characters/README.md)의 번호를 `lib/units.dart`의 `spriteId`로 사용합니다. 전장, 소환 안내, 도감, 영웅 정보와 조합 목록은 같은 ID로 [개별 이미지](../assets/sprites/characters)를 불러옵니다.
+- 영웅은 H01~H22, 소환 유닛은 S01~S10입니다. 등급이 바뀌어도 같은 종류의 캐릭터는 같은 이미지를 사용합니다.
+- 적은 `assets/sprites/pixel-roster-sample.png`의 기존 적 이미지를 사용합니다.
 
 ## 진영
 
@@ -18,32 +20,45 @@
 
 ## 고정 영웅 22종
 
-1. 철갑 대장 로크 — 개척단
-2. 별무리 검객 루나 — 수정회
-3. 포자 사제 모아 — 균사 군락
-4. 황무지 지휘관 바론 — 개척단
-5. 고철술사 토토 — 유랑단
-6. 바위 거인 그론 — 균사 군락
-7. 틈새 검객 시프 — 유랑단
-8. 수정 방패 아르카 — 수정회
-9. 개척 장군 베르크 — 개척단
-10. 잠복 사냥꾼 니아 — 균사 군락
-11. 추적자 키오 — 균사 군락
-12. 균열 군주 노바 — 유랑단
-13. 광휘술사 세라 — 수정회
-14. 군락 심장 오르크 — 균사 군락
-15. 포격수 드락 — 개척단
-16. 기계공 리벳 — 개척단
-17. 안개 여왕 이리스 — 수정회
-18. 그림자 추적자 제로 — 수정회
-19. 포자 여왕 베라 — 균사 군락
-20. 유랑 상인 핀 — 유랑단
-21. 철갑 사수 레이 — 수정회
-22. 황혼 저격수 케일 — 균사 군락
+| 도감 번호 | 이름 | 진영 |
+|---|---|---|
+| [H01](../assets/sprites/characters/H01.webp) | 철갑 대장 로크 | 개척단 |
+| [H02](../assets/sprites/characters/H02.webp) | 별무리 검객 루나 | 수정회 |
+| [H03](../assets/sprites/characters/H03.webp) | 포자 사제 모아 | 균사 군락 |
+| [H04](../assets/sprites/characters/H04.webp) | 황무지 지휘관 바론 | 개척단 |
+| [H05](../assets/sprites/characters/H05.webp) | 고철술사 토토 | 유랑단 |
+| [H06](../assets/sprites/characters/H06.webp) | 바위 거인 그론 | 균사 군락 |
+| [H07](../assets/sprites/characters/H07.webp) | 틈새 검객 시프 | 유랑단 |
+| [H08](../assets/sprites/characters/H08.webp) | 수정 방패 아르카 | 수정회 |
+| [H09](../assets/sprites/characters/H09.webp) | 개척 장군 베르크 | 개척단 |
+| [H10](../assets/sprites/characters/H10.webp) | 잠복 사냥꾼 니아 | 균사 군락 |
+| [H11](../assets/sprites/characters/H11.webp) | 추적자 키오 | 균사 군락 |
+| [H12](../assets/sprites/characters/H12.webp) | 균열 군주 노바 | 유랑단 |
+| [H13](../assets/sprites/characters/H13.webp) | 광휘술사 세라 | 수정회 |
+| [H14](../assets/sprites/characters/H14.webp) | 군락 심장 오르크 | 균사 군락 |
+| [H15](../assets/sprites/characters/H15.webp) | 포격수 드락 | 개척단 |
+| [H16](../assets/sprites/characters/H16.webp) | 기계공 리벳 | 개척단 |
+| [H17](../assets/sprites/characters/H17.webp) | 안개 여왕 이리스 | 수정회 |
+| [H18](../assets/sprites/characters/H18.webp) | 그림자 추적자 제로 | 수정회 |
+| [H19](../assets/sprites/characters/H19.webp) | 포자 여왕 베라 | 균사 군락 |
+| [H20](../assets/sprites/characters/H20.webp) | 유랑 상인 핀 | 유랑단 |
+| [H21](../assets/sprites/characters/H21.webp) | 철갑 사수 레이 | 수정회 |
+| [H22](../assets/sprites/characters/H22.webp) | 황혼 저격수 케일 | 균사 군락 |
 
-## 랜덤 아군 8종
+## 소환 유닛 10종
 
-개척 사수, 화염 방패병, 수정 돌격수, 수정 사수, 가시 추적자, 포자 투척수, 강철 수호기, 유영 날개.
+| 도감 번호 | 이름 | 진영 |
+|---|---|---|
+| [S01](../assets/sprites/characters/S01.webp) | 개척 사수 | 개척단 |
+| [S02](../assets/sprites/characters/S02.webp) | 화염 방패병 | 개척단 |
+| [S03](../assets/sprites/characters/S03.webp) | 수정 돌격수 | 수정회 |
+| [S04](../assets/sprites/characters/S04.webp) | 수정 사수 | 수정회 |
+| [S05](../assets/sprites/characters/S05.webp) | 가시 추적자 | 균사 군락 |
+| [S06](../assets/sprites/characters/S06.webp) | 포자 투척수 | 균사 군락 |
+| [S07](../assets/sprites/characters/S07.webp) | 강철 수호기 | 개척단 |
+| [S08](../assets/sprites/characters/S08.webp) | 유영 날개 | 균사 군락 |
+| [S09](../assets/sprites/characters/S09.webp) | 하늘 정찰대 | 개척단 |
+| [S10](../assets/sprites/characters/S10.webp) | 수정 날개 | 수정회 |
 
 ## 라운드 적 50종
 

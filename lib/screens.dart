@@ -41,10 +41,11 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
       setState(() => progress = .22);
       game.cast = await game.load('sprites/pixel-roster-sample.png');
       if (!mounted) return;
-      setState(() => progress = .47);
-      game.allies = await game.load('sprites/allies.png');
+      setState(() => progress = .4);
+      await game.loadCharacters((fraction) {
+        if (mounted) setState(() => progress = .4 + .48 * fraction);
+      });
       if (!mounted) return;
-      setState(() => progress = .78);
       game.board = await game.load('backgrounds/pixel-battlefield.webp');
       await Future<void>.delayed(Duration(milliseconds: math.max(0, 1250 - DateTime.now().difference(start).inMilliseconds)));
       if (!mounted) return;
@@ -107,9 +108,9 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
           'Summon one ally for 20 gold in battle. Merge three identical allies of the same rank for a random ally one rank higher.')),
         const SizedBox(height: 9),
         label(t('일반 68% · 희귀 23% · 정예 7.8% · 전설 1.2%', 'Common 68% · Rare 23% · Elite 7.8% · Legend 1.2%'), 16, amber),
-        for (var i=0; i<allyPool.length; i++) ListTile(
-          leading: tile(game.allies, allyRect(game.allies,i), side: 46),
-          title: Text(allyName(game,i)), subtitle: Text(groupName(game,allyPool[i].$3))),
+        for (final unit in allyPool) ListTile(
+          leading: characterTile(game.character(unit.spriteId), side: 46),
+          title: Text(unit.label(game)), subtitle: Text(groupName(game,unit.weapon))),
         if (summon) SizedBox(height: 55, child: button(t('생존 전투 시작','Start battle'), () {
           Navigator.pop(context);
           open(SurvivalScreen(game));
@@ -119,7 +120,7 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
           Text(t('전투 시작 시 한 명이 12시에 배치됩니다. 소환 및 조합 대상에서 제외됩니다.',
               'One hero guards the north at the start. Heroes cannot be summoned or merged.')),
           for (final hero in heroes) ListTile(
-            leading: tile(game.cast, portraits[hero.faction.spriteIndex], side: 45),
+            leading: characterTile(game.character(hero.spriteId), side: 45),
             title: Text(heroName(game,hero)), subtitle: Text(ability(game,hero))),
         ]
       ]));

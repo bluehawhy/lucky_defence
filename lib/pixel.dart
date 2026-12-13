@@ -40,16 +40,13 @@ class _Slice extends CustomPainter {
   bool shouldRepaint(_Slice old) => old.image != image || old.src != src || old.fit != fit;
 }
 
-Rect allyRect(ui.Image sheet, int index) {
-  final w = sheet.width / 4, h = sheet.height / 2;
-  final atlasIndex = index == 8 ? 0 : index == 9 ? 7 : index;
-  return Rect.fromLTWH((atlasIndex % 4)*w, (atlasIndex ~/ 4)*h, w, h);
-}
+const enemyPortrait = Rect.fromLTRB(1675,140,2120,620);
 
-const portraits = [
-  Rect.fromLTRB(48,135,475,620), Rect.fromLTRB(610,115,1050,620),
-  Rect.fromLTRB(1130,100,1570,620), Rect.fromLTRB(1675,140,2120,620),
-];
+Rect imageBounds(ui.Image image) =>
+    Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
+
+Widget characterTile(ui.Image image, {double? side}) =>
+    tile(image, imageBounds(image), side: side);
 
 class _Frame extends CustomPainter {
   const _Frame(this.fill, this.trim);

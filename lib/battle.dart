@@ -220,7 +220,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       final roll = random.nextDouble();
       final rank = roll < .012 ? Rank.legendary : roll < .09 ? Rank.epic : roll < .32 ? Rank.rare : Rank.common;
       final entry = allyPool[random.nextInt(allyPool.length)];
-      defenders.add(Defender(entry.$1, entry.$2, rank, entry.$3, entry.$4, position: _randomAllyPosition()));
+      defenders.add(Defender(entry, rank, position: _randomAllyPosition()));
       selectedDefenderIndex = defenders.length - 1;
       game.tap();
       revealLast();
@@ -232,7 +232,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     final chosen = selectedForCombine.map((i) => defenders[i]).toList();
     final first = chosen.first;
     return first.rank != Rank.legendary &&
-        chosen.every((unit) => unit.name == first.name && unit.rank == first.rank);
+        chosen.every((unit) => unit.type == first.type && unit.rank == first.rank);
   }
 
 
@@ -250,13 +250,13 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       for (final index in indices.reversed) {
         defenders.removeAt(index);
       }
-      final result = Defender(entry.$1, entry.$2, nextRank, entry.$3, entry.$4, position: _clampToFriendlyZone(position));
+      final result = Defender(entry, nextRank, position: _clampToFriendlyZone(position));
       defenders.add(result);
       selectedForCombine.clear();
       selectedDefenderIndex = defenders.length - 1;
       game.tap(merge: true);
       revealLast();
-      flash(t('조합 성공  ','Merged  ') + allyName(game,result.sprite));
+      flash(t('조합 성공  ','Merged  ') + result.type.label(game));
     });
   }
 
@@ -276,7 +276,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   Future<void> info() async {
     modal = true;
     await popup(context,heroName(game,hero),Column(children:[
-      tile(game.cast,portraits[hero.faction.spriteIndex],side:96),
+      characterTile(game.character(hero.spriteId), side: 96),
       Text(ability(game,hero)), const SizedBox(height: 12),
       Text(t('12시 고정 영웅 · 소환 및 조합 제외','Fixed hero · Cannot summon or merge'),style:const TextStyle(color:amber)),
     ]));
@@ -290,7 +290,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       for (final group in WeaponGroup.values) Builder(builder: (_) {
         final level = upgradeLevels[group.index];
         final price = group.costAt(level);
-        final names = [for(int i=0;i<allyPool.length;i++) if (allyPool[i].$3==group) allyName(game,i)];
+        final names = [for (final unit in allyPool) if (unit.weapon == group) unit.label(game)];
         final enabled = true;
         return ListTile(contentPadding:EdgeInsets.zero,
           title:Text('${groupName(game,group)}  Lv.$level',style:const TextStyle(fontSize:16)),
@@ -392,10 +392,10 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       itemCount:defenders.length,itemBuilder:(_,i){
         final unit=defenders[i];
         final marked=selectedForCombine.contains(i);
-        final name=allyName(game,unit.sprite);
+        final name=unit.type.label(game);
         return SizedBox(width:w*.164,child:press(name,()=>select(i),
           frame(Stack(fit:StackFit.expand,children:[
-            tile(game.allies,allyRect(game.allies,unit.sprite)),
+            characterTile(game.character(unit.type.spriteId)),
             if (marked) const Align(alignment:Alignment.topRight,child:Icon(Icons.check_circle,color:amber,size:15)),
             Align(alignment:Alignment.bottomCenter,child:Container(height:3,color:unit.rank.color)),
           ]),trim:marked ? amber : unit.rank.color,
@@ -424,7 +424,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     if (selectedDefenderIndex < 0) return t('영웅 터치 · 아군 드래그 이동','Tap hero · Drag allies to move');
     final unit = defenders[selectedDefenderIndex];
     final damage = unit.damage + upgradeLevels[unit.weapon.index]*40;
-    return '${rankName(game,unit.rank)} ${allyName(game,unit.sprite)}   ${t('공격','ATK')} $damage   ${t('사거리','Range')} ${(unit.range*100).round()}%';
+    return '${rankName(game,unit.rank)} ${unit.type.label(game)}   ${t('공격','ATK')} $damage   ${t('사거리','Range')} ${(unit.range*100).round()}%';
   }
 
   @override
@@ -446,7 +446,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
             if(height-side > w*.29)
               Positioned(top:(height-side)*.25-w*.047,left:w*.07,right:w*.07,height:w*.094,
                 child:press(heroName(game,hero),info,Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-                  tile(game.cast,portraits[hero.faction.spriteIndex],side:w*.092),
+                  characterTile(game.character(hero.spriteId), side: w*.092),
                   const SizedBox(width:6),
                   Flexible(child:label(heroName(game,hero),w*.047,amber)),
                   const SizedBox(width:8),

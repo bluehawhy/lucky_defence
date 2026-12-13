@@ -30,12 +30,6 @@ extension FactionInfo on Faction {
         Faction.colony => '균사 군락',
         Faction.drifters => '유랑단',
       };
-  int get spriteIndex => switch (this) {
-        Faction.frontier => 0,
-        Faction.crystal => 1,
-        Faction.colony => 2,
-        Faction.drifters => 0,
-      };
 }
 
 enum WeaponGroup {
@@ -57,8 +51,8 @@ extension WeaponInfo on WeaponGroup {
 }
 
 class Hero {
-  const Hero(this.name, this.faction, this.ability, {this.attacks = false, this.startGold = 0});
-  final String name;
+  const Hero(this.spriteId, this.name, this.faction, this.ability, {this.attacks = false, this.startGold = 0});
+  final String spriteId, name;
   final Faction faction;
   final String ability;
   final bool attacks;
@@ -66,28 +60,28 @@ class Hero {
 }
 
 const List<Hero> heroes = [
-  Hero('철갑 대장 로크', Faction.frontier, '개척단 보병 무기 공업 적용. 개척 사수 12기 보유 시 골드 200', attacks: true),
-  Hero('별무리 검객 루나', Faction.crystal, '수정회 기본 공업 4단계'),
-  Hero('포자 사제 모아', Faction.colony, '균사 군락 기본 공업 3단계, 시작 골드 +30', startGold: 30),
-  Hero('황무지 지휘관 바론', Faction.frontier, '희귀 출현 확률 감소, 비밀 등급 이상 확률 2배'),
-  Hero('고철술사 토토', Faction.drifters, '유랑단 기본 공업 4단계, 시작 골드 +10', startGold: 10),
-  Hero('바위 거인 그론', Faction.colony, '군락 공업 적용. 바위 거인 보유 시 1기 추가', attacks: true),
-  Hero('틈새 검객 시프', Faction.drifters, '유랑단 공업 적용. 군락·수정회 조합 효과', attacks: true),
-  Hero('수정 방패 아르카', Faction.crystal, '수정회 기본 공업 3단계, 시작 골드 +30', startGold: 30),
-  Hero('개척 장군 베르크', Faction.frontier, '개척단 기본 공업 3단계, 시작 골드 +30', startGold: 30),
-  Hero('잠복 사냥꾼 니아', Faction.colony, '일반·희귀 등장 확률 변경', attacks: true),
-  Hero('추적자 키오', Faction.colony, '잠복 사냥꾼 획득 시 골드 20'),
-  Hero('균열 군주 노바', Faction.drifters, '모든 유닛 기본 공업 2단계, 시작 골드 +50', startGold: 50),
-  Hero('광휘술사 세라', Faction.crystal, '수정 돌격수 획득 시 골드 25'),
-  Hero('군락 심장 오르크', Faction.colony, '균사 군락 기본 공업 5단계'),
-  Hero('포격수 드락', Faction.frontier, '개척단 공업 적용. 포격수 4기 보유 시 2기 추가', attacks: true),
-  Hero('기계공 리벳', Faction.frontier, '공격 주기마다 적을 지정해 잠금', attacks: true),
-  Hero('안개 여왕 이리스', Faction.crystal, '라운드 시작 시 8% 확률로 그림자 검객 획득'),
-  Hero('그림자 추적자 제로', Faction.crystal, '수정회 공업 적용. 그림자 검객 4기 보유 시 2기 추가', attacks: true),
-  Hero('포자 여왕 베라', Faction.colony, '포자 속박 자동 사용. 가시 추적자 획득 시 골드 15', attacks: true),
-  Hero('유랑 상인 핀', Faction.drifters, '등급별 유닛 종류를 모두 모으면 골드 70'),
-  Hero('철갑 사수 레이', Faction.crystal, '수정 돌격수를 수정 사수로 교체. 수정 사수 12기 보유 시 수정회 공업 +3'),
-  Hero('황혼 저격수 케일', Faction.colony, '적 처치 시 7% 확률로 골드 보상 3배', attacks: true),
+  Hero('H01', '철갑 대장 로크', Faction.frontier, '개척단 보병 무기 공업 적용. 개척 사수 12기 보유 시 골드 200', attacks: true),
+  Hero('H02', '별무리 검객 루나', Faction.crystal, '수정회 기본 공업 4단계'),
+  Hero('H03', '포자 사제 모아', Faction.colony, '균사 군락 기본 공업 3단계, 시작 골드 +30', startGold: 30),
+  Hero('H04', '황무지 지휘관 바론', Faction.frontier, '희귀 출현 확률 감소, 비밀 등급 이상 확률 2배'),
+  Hero('H05', '고철술사 토토', Faction.drifters, '유랑단 기본 공업 4단계, 시작 골드 +10', startGold: 10),
+  Hero('H06', '바위 거인 그론', Faction.colony, '군락 공업 적용. 바위 거인 보유 시 1기 추가', attacks: true),
+  Hero('H07', '틈새 검객 시프', Faction.drifters, '유랑단 공업 적용. 군락·수정회 조합 효과', attacks: true),
+  Hero('H08', '수정 방패 아르카', Faction.crystal, '수정회 기본 공업 3단계, 시작 골드 +30', startGold: 30),
+  Hero('H09', '개척 장군 베르크', Faction.frontier, '개척단 기본 공업 3단계, 시작 골드 +30', startGold: 30),
+  Hero('H10', '잠복 사냥꾼 니아', Faction.colony, '일반·희귀 등장 확률 변경', attacks: true),
+  Hero('H11', '추적자 키오', Faction.colony, '잠복 사냥꾼 획득 시 골드 20'),
+  Hero('H12', '균열 군주 노바', Faction.drifters, '모든 유닛 기본 공업 2단계, 시작 골드 +50', startGold: 50),
+  Hero('H13', '광휘술사 세라', Faction.crystal, '수정 돌격수 획득 시 골드 25'),
+  Hero('H14', '군락 심장 오르크', Faction.colony, '균사 군락 기본 공업 5단계'),
+  Hero('H15', '포격수 드락', Faction.frontier, '개척단 공업 적용. 포격수 4기 보유 시 2기 추가', attacks: true),
+  Hero('H16', '기계공 리벳', Faction.frontier, '공격 주기마다 적을 지정해 잠금', attacks: true),
+  Hero('H17', '안개 여왕 이리스', Faction.crystal, '라운드 시작 시 8% 확률로 그림자 검객 획득'),
+  Hero('H18', '그림자 추적자 제로', Faction.crystal, '수정회 공업 적용. 그림자 검객 4기 보유 시 2기 추가', attacks: true),
+  Hero('H19', '포자 여왕 베라', Faction.colony, '포자 속박 자동 사용. 가시 추적자 획득 시 골드 15', attacks: true),
+  Hero('H20', '유랑 상인 핀', Faction.drifters, '등급별 유닛 종류를 모두 모으면 골드 70'),
+  Hero('H21', '철갑 사수 레이', Faction.crystal, '수정 돌격수를 수정 사수로 교체. 수정 사수 12기 보유 시 수정회 공업 +3'),
+  Hero('H22', '황혼 저격수 케일', Faction.colony, '적 처치 시 7% 확률로 골드 보상 3배', attacks: true),
 ];
 
 class EnemySpec {
@@ -151,12 +145,11 @@ const List<EnemySpec> roundSpecs = [
 ];
 
 class Defender {
-  Defender(this.name, this.symbol, this.rank, this.weapon, this.faction, {required this.position});
-  final String name, symbol;
-  int get sprite => allyPool.indexWhere((entry) => entry.$1 == name);
+  Defender(this.type, this.rank, {required this.position});
+  final AllySpec type;
   final Rank rank;
-  final WeaponGroup weapon;
-  final Faction faction;
+  WeaponGroup get weapon => type.weapon;
+  Faction get faction => type.faction;
   Offset position;
   int level = 1;
   double get range => switch (weapon) {
@@ -194,24 +187,28 @@ class Invader {
   }
 }
 
-const allyPool = <(String, String, WeaponGroup, Faction)>[
-  ('개척 사수', '▣', WeaponGroup.frontierRifle, Faction.frontier),
-  ('화염 방패병', '♨', WeaponGroup.frontierRifle, Faction.frontier),
-  ('수정 돌격수', '⚔', WeaponGroup.crystalGround, Faction.crystal),
-  ('수정 사수', '⬢', WeaponGroup.crystalGround, Faction.crystal),
-  ('가시 추적자', '◆', WeaponGroup.colonyClaw, Faction.colony),
-  ('포자 투척수', '✣', WeaponGroup.colonySpore, Faction.colony),
-  ('강철 수호기', '▤', WeaponGroup.frontierHeavy, Faction.frontier),
-  ('유영 날개', '✦', WeaponGroup.colonyWing, Faction.colony),
-  ('하늘 정찰대', '✈', WeaponGroup.frontierAir, Faction.frontier),
-  ('수정 날개', '✧', WeaponGroup.crystalAir, Faction.crystal),
-];
+class AllySpec {
+  const AllySpec(this.spriteId, this.name, this.englishName, this.weapon, this.faction);
 
-String allyName(GameData game,int i) => game.t(allyPool[i].$1,const [
-  'Frontier Scout','Flame Guard','Crystal Lancer','Crystal Archer',
-  'Thorn Hunter','Spore Slinger','Iron Warden','Moonwing',
-  'Sky Scout','Crystal Wing',
-][i]);
+  final String spriteId, name, englishName;
+  final WeaponGroup weapon;
+  final Faction faction;
+
+  String label(GameData game) => game.t(name, englishName);
+}
+
+const allyPool = <AllySpec>[
+  AllySpec('S01', '개척 사수', 'Frontier Scout', WeaponGroup.frontierRifle, Faction.frontier),
+  AllySpec('S02', '화염 방패병', 'Flame Guard', WeaponGroup.frontierRifle, Faction.frontier),
+  AllySpec('S03', '수정 돌격수', 'Crystal Lancer', WeaponGroup.crystalGround, Faction.crystal),
+  AllySpec('S04', '수정 사수', 'Crystal Archer', WeaponGroup.crystalGround, Faction.crystal),
+  AllySpec('S05', '가시 추적자', 'Thorn Hunter', WeaponGroup.colonyClaw, Faction.colony),
+  AllySpec('S06', '포자 투척수', 'Spore Slinger', WeaponGroup.colonySpore, Faction.colony),
+  AllySpec('S07', '강철 수호기', 'Iron Warden', WeaponGroup.frontierHeavy, Faction.frontier),
+  AllySpec('S08', '유영 날개', 'Moonwing', WeaponGroup.colonyWing, Faction.colony),
+  AllySpec('S09', '하늘 정찰대', 'Sky Scout', WeaponGroup.frontierAir, Faction.frontier),
+  AllySpec('S10', '수정 날개', 'Crystal Wing', WeaponGroup.crystalAir, Faction.crystal),
+];
 
 String rankName(GameData game, Rank rank) =>
   game.t(rank.label,const ['Common','Rare','Elite','Legendary'][rank.index]);

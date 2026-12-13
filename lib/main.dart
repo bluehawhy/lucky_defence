@@ -47,8 +47,28 @@ class GameData extends ChangeNotifier {
   bool music = true, sound = true, vibration = true, high = true, english = false;
   bool started = false, disposed = false;
   int bestWave = 0, seconds = 0, gold = 120;
-  late ui.Image atlas, board, cast, allies;
-  final _images = <ui.Image>[];
+  late ui.Image atlas, board, cast;
+  final _images = <String, ui.Image>{};
+
+  static String _spritePath(String id) => 'sprites/characters/$id.webp';
+
+  ui.Image character(String id) => _images[_spritePath(id)]!;
+
+  Future<void> loadCharacters(ValueChanged<double> progress) async {
+    final ids = [
+      for (final unit in allyPool) unit.spriteId,
+      for (final hero in heroes) hero.spriteId,
+    ];
+    const batchSize = 6;
+    for (var start = 0; start < ids.length; start += batchSize) {
+      if (disposed) return;
+      final end = math.min(start + batchSize, ids.length);
+      await Future.wait([
+        for (var i = start; i < end; i++) load(_spritePath(ids[i])),
+      ]);
+      progress(end / ids.length);
+    }
+  }
 
   String t(String ko, String en) => english ? en : ko;
   Future<void> restore() async {
@@ -67,12 +87,14 @@ class GameData extends ChangeNotifier {
   }
 
   Future<ui.Image> load(String path) async {
+    final cached = _images[path];
+    if (cached != null) return cached;
     final data = await rootBundle.load('assets/$path');
     final codec = await ui.instantiateImageCodec(Uint8List.sublistView(data));
     try {
       final result = (await codec.getNextFrame()).image;
       if (disposed) { result.dispose(); throw StateError('Closed'); }
-      _images.add(result);
+      _images[path] = result;
       return result;
     } finally { codec.dispose(); }
   }
@@ -122,7 +144,7 @@ class GameData extends ChangeNotifier {
   @override
   void dispose() {
     disposed = true;
-    for (final image in _images) { image.dispose(); }
+    for (final image in _images.values) { image.dispose(); }
     effects.dispose();
     musicPlayer.dispose();
     super.dispose();

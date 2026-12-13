@@ -69,13 +69,14 @@ class FieldPainter extends CustomPainter {
       c.drawCircle(unit.position*w,unit.range*w,ink..color=cyan.withValues(alpha:.09));
       c.drawCircle(unit.position*w,unit.range*w,Paint()..color=cyan..style=PaintingStyle.stroke..strokeWidth=1.35);
     }
-    sprite(c,game.cast,portraits[hero.faction.spriteIndex],heroAt,w*.123);
-    sprite(c,game.atlas,const Rect.fromLTRB(246,1005,273,1026),heroAt-Offset(0,w*.065),w*.06);
+    final heroImage = game.character(hero.spriteId);
+    sprite(c, heroImage, imageBounds(heroImage), heroAt, w*.123);
+    sprite(c,game.atlas,const Rect.fromLTRB(246,1005,273,1026),heroAt-Offset(0,w*.083),w*.06);
     for(final enemy in enemies) {
       final p=enemy.progress - (1-phase)*(enemy.boss ? .005 : .009);
       final at=onRoad(p)*w;
       final h=w*(enemy.boss ? .123 : .082);
-      sprite(c,game.cast,portraits.last,at,h,flip:p<.25 || p>.75);
+      sprite(c,game.cast,enemyPortrait,at,h,flip:p<.25 || p>.75);
       bar(c,at-Offset(0,h*.55),h*.70,(enemy.totalHealth/enemy.maxTotal).clamp(0.0,1.0).toDouble(),
         enemy.boss ? amber : red);
     }
@@ -83,7 +84,7 @@ class FieldPainter extends CustomPainter {
       final age = DateTime.now().difference(enemy.at).inMilliseconds;
       final opacity = (1.0 - age / 1400).clamp(0.0, 1.0).toDouble();
       if (opacity > 0) {
-        sprite(c, game.cast, portraits.last, onRoad(enemy.progress) * w,
+        sprite(c, game.cast, enemyPortrait, onRoad(enemy.progress) * w,
           w * (enemy.boss ? .123 : .082), opacity: opacity,
           flip: enemy.progress < .25 || enemy.progress > .75);
       }
@@ -97,8 +98,9 @@ class FieldPainter extends CustomPainter {
         c.drawOval(Rect.fromCenter(center:at+Offset(0,extent*.29),width:extent*.91,height:extent*.37),
           Paint()..color=(marked.contains(i)?amber:cyan)..style=PaintingStyle.stroke..strokeWidth=2);
       }
-      sprite(c,game.allies,allyRect(game.allies,unit.sprite),at,extent,flip:at.dx<w*.5);
-      bar(c,at-Offset(0,extent*.46),extent*.56,1,
+      final image = game.character(unit.type.spriteId);
+      sprite(c, image, imageBounds(image), at, extent, flip: at.dx<w*.5);
+      bar(c,at-Offset(0,extent*.54),extent*.56,1,
         unit.rank==Rank.common ? const Color(0xff9cea79) : unit.rank.color);
     }
     if(game.high && phase<1) {

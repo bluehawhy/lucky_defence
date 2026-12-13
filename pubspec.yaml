@@ -22,7 +22,7 @@ flutter:
   assets:
     - assets/sprites/pixel-roster-sample.png
     - assets/backgrounds/pixel-battlefield.webp
-    - assets/sprites/allies.png
+    - assets/sprites/characters/
     - assets/backgrounds/sky-atlas.webp
     - assets/audio/
   fonts:
