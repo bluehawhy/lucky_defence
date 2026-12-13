@@ -1,0 +1,121 @@
+part of 'main.dart';
+
+const heroSpot = Offset(.5,.269);
+
+// Coordinates follow the middle of the cobblestone loop, measured on the square art.
+Offset onRoad(double progress) {
+  const corners = [
+    Offset(.5,.107), Offset(.909,.455), Offset(.5,.826),
+    Offset(.091,.455), Offset(.5,.107),
+  ];
+  final scaled = (progress % 1) * 4;
+  final i = scaled.floor();
+  return Offset.lerp(corners[i], corners[i+1], scaled-i)!;
+}
+
+class Bolt {
+  const Bolt(this.from,this.to,this.color);
+  final Offset from,to;
+  final Color color;
+}
+
+class FieldPainter extends CustomPainter {
+  FieldPainter(this.game,this.hero,this.allies,this.enemies,this.bolts,
+    this.selected,this.marked,this.motion) : super(repaint:motion);
+  final GameData game;
+  final Hero hero;
+  final List<Defender> allies;
+  final List<Invader> enemies;
+  final List<Bolt> bolts;
+  final int selected;
+  final Set<int> marked;
+  final Animation<double> motion;
+  final ink = Paint();
+
+  void sprite(Canvas canvas, ui.Image sheet, Rect src, Offset center, double extent,
+      {bool flip=false}) {
+    final scale = extent / math.max(src.width,src.height);
+    final target = Rect.fromCenter(center:Offset.zero,width:src.width*scale,height:src.height*scale);
+    canvas.save();
+    canvas.translate(center.dx,center.dy);
+    if (flip) canvas.scale(-1,1);
+    canvas.drawImageRect(sheet,src,target,ink..filterQuality=FilterQuality.low);
+    canvas.restore();
+  }
+
+  void bar(Canvas c,Offset center,double width,double ratio,Color color) {
+    final rect = Rect.fromCenter(center:center,width:width,height:4);
+    c.drawRect(rect.inflate(1),ink..color=bg);
+    c.drawRect(Rect.fromLTWH(rect.left,rect.top,width*ratio,rect.height),ink..color=color);
+  }
+
+  @override
+  void paint(Canvas c,Size size) {
+    final w=size.width;
+    final heroAt=heroSpot*w;
+    final phase=game.high ? motion.value : 1.0;
+    final extent = w * (allies.length>18 ? .083 : allies.length>10 ? .096 : .115);
+    if (selected>=0 && selected<allies.length) {
+      final unit=allies[selected];
+      c.drawCircle(unit.position*w,unit.range*w,ink..color=cyan.withValues(alpha:.09));
+      c.drawCircle(unit.position*w,unit.range*w,Paint()..color=cyan..style=PaintingStyle.stroke..strokeWidth=1.35);
+    }
+    sprite(c,game.cast,portraits[hero.faction.spriteIndex],heroAt,w*.123);
+    sprite(c,game.atlas,const Rect.fromLTRB(246,1005,273,1026),heroAt-Offset(0,w*.065),w*.06);
+    for(final enemy in enemies) {
+      final p=enemy.progress - (1-phase)*(enemy.boss ? .005 : .009);
+      final at=onRoad(p)*w;
+      final h=w*(enemy.boss ? .123 : .082);
+      sprite(c,game.cast,portraits.last,at,h,flip:p<.25 || p>.75);
+      bar(c,at-Offset(0,h*.55),h*.70,(enemy.totalHealth/enemy.maxTotal).clamp(0.0,1.0).toDouble(),
+        enemy.boss ? amber : red);
+    }
+    final order=List<int>.generate(allies.length,(i)=>i);
+    if (order.remove(selected)) order.add(selected);
+    for(final i in order) {
+      final unit=allies[i];
+      final at=unit.position*w;
+      if(marked.contains(i)||i==selected) {
+        c.drawOval(Rect.fromCenter(center:at+Offset(0,extent*.29),width:extent*.91,height:extent*.37),
+          Paint()..color=(marked.contains(i)?amber:cyan)..style=PaintingStyle.stroke..strokeWidth=2);
+      }
+      sprite(c,game.allies,allyRect(game.allies,unit.sprite),at,extent,flip:at.dx<w*.5);
+      bar(c,at-Offset(0,extent*.46),extent*.56,1,
+        unit.rank==Rank.common ? const Color(0xff9cea79) : unit.rank.color);
+    }
+    if(game.high && phase<1) {
+      for (final bolt in bolts) {
+        final p = Offset.lerp(bolt.from,bolt.to,phase)!*w;
+        final tail=Offset.lerp(bolt.from,bolt.to,math.max(0.0,phase-.17))!*w;
+        c.drawLine(tail,p,ink..color=bolt.color..strokeWidth=3);
+        c.drawCircle(p,4,ink..color=bolt.color);
+        c.drawCircle(p,2,ink..color=Colors.white);
+        if(phase>.8) {
+          for (int i=0;i<6;i++) {
+            final ray=Offset.fromDirection(math.pi*i/3,w*.033);
+            c.drawLine(p+ray*.5,p+ray,ink..color=amber..strokeWidth=2);
+          }
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(FieldPainter oldDelegate) => true;
+}
+
+class _StarField extends CustomPainter {
+  @override
+  void paint(Canvas canvas,Size size) {
+    final paint = Paint()..isAntiAlias = false;
+    canvas.drawRect(Offset.zero & size,paint..color=const Color(0xff080d45));
+    final random = math.Random(187);
+    for(int i=0;i<180;i++) {
+      final p = Offset(random.nextDouble()*size.width,random.nextDouble()*size.height);
+      final r = i%8==0 ? 2.0 : 1.0;
+      canvas.drawRect(Rect.fromLTWH(p.dx,p.dy,r,r),paint..color=i%8==0 ? cream : const Color(0xff848bc5));
+    }
+  }
+  @override
+  bool shouldRepaint(_StarField old) => false;
+}

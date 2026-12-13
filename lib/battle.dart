@@ -1,0 +1,467 @@
+part of 'main.dart';
+
+class SurvivalScreen extends StatefulWidget {
+  const SurvivalScreen(this.game, {super.key});
+  final GameData game;
+  @override
+  State<SurvivalScreen> createState() => _SurvivalScreenState();
+}
+
+class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+  GameData get game => widget.game;
+  String t(String ko,String en) => game.t(ko,en);
+  final strip = ScrollController();
+  final bolts = <Bolt>[];
+  late final AnimationController motion;
+  Timer? tipTimer;
+  String tip = '';
+  int drag = -1;
+  bool modal = false;
+  double side = 1;
+  final random = math.Random();
+  final defenders = <Defender>[];
+  final invaders = <Invader>[];
+  final upgradeLevels = List<int>.filled(8, 0);
+  final selectedForCombine = <int>{};
+  late Hero hero;
+  Timer? timer;
+  int coins = 120, wave = 1, kills = 0;
+  static const int enemyLimit = 100;
+  int selectedDefenderIndex = -1;
+  int spawned = 0, spawnTicks = 0, attackTicks = 0;
+  double elapsed = 0;
+  bool active = true, paused = false, lost = false, won = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    motion = AnimationController(vsync:this,duration: const Duration(milliseconds:350));
+    hero = heroes[random.nextInt(heroes.length)];
+    coins += hero.startGold;
+    timer = Timer.periodic(const Duration(milliseconds:350), (_) => tick());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && active && !paused) {
+      setState(() => paused = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    timer?.cancel();
+    tipTimer?.cancel();
+    strip.dispose();
+    motion.dispose();
+    super.dispose();
+  }
+
+  void flash(String text) {
+    tipTimer?.cancel();
+    setState(() => tip = text);
+    tipTimer = Timer(const Duration(milliseconds:1800), () {
+      if (mounted) setState(() => tip = '');
+    });
+  }
+
+  void revealLast() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (strip.hasClients) strip.jumpTo(strip.position.maxScrollExtent);
+    });
+  }
+
+  Offset _clampToFriendlyZone(Offset p) {
+    const center = Offset(.5,.464);
+    final d = p - center;
+    final length = d.dx.abs()/.316 + d.dy.abs()/.237;
+    final inside = center + d / math.max(1.0,length);
+    if ((inside - heroSpot).distance < .08) return Offset(inside.dx, heroSpot.dy+.08);
+    return inside;
+  }
+
+  Offset _randomAllyPosition() {
+    var best = const Offset(.5,.46);
+    double gap = -1;
+    for (int i=0;i<42;i++) {
+      final p = _clampToFriendlyZone(Offset(.19+random.nextDouble()*.62,.24+random.nextDouble()*.45));
+      var dist = (p-heroSpot).distance;
+      for (final unit in defenders) { dist = math.min(dist,(unit.position-p).distance); }
+      if (dist>gap) { best=p; gap=dist; }
+      if (gap>.105) break;
+    }
+    return best;
+  }
+
+  int unitAt(Offset p) {
+    int hit = -1;
+    double limit = math.max(18.0/side,.048);
+    for (int i=0;i<defenders.length;i++) {
+      final d = (p/side - defenders[i].position).distance;
+      if (d<limit) { limit=d; hit=i; }
+    }
+    return hit;
+  }
+  Offset _enemyPosition(Invader enemy) => onRoad(enemy.progress);
+  double _mapDistance(Offset a, Offset b) => (a-b).distance;
+
+  Invader? _nearestEnemyInRange(Offset position, double range) {
+    Invader? closest;
+    var closestDistance = double.infinity;
+    for (final enemy in invaders) {
+      final distance = _mapDistance(position, _enemyPosition(enemy));
+      if (distance <= range && distance < closestDistance) {
+        closest = enemy;
+        closestDistance = distance;
+      }
+    }
+    return closest;
+  }
+
+
+  void tick() {
+    if (!mounted || !active || modal || paused || lost || won) return;
+    setState(() {
+      elapsed += .35;
+      bolts.clear();
+      spawnTicks++;
+      attackTicks++;
+      // 웨이브 적 수량은 문서에서 확정되지 않아 기존 프로토타입 수식을 임시 유지한다.
+      final total = 7 + wave * 2;
+      if (spawned < total && spawnTicks >= 4) {
+        spawnTicks = 0;
+        final isBoss = wave % 5 == 0 && spawned == total - 1;
+        final spec = roundSpecs[wave - 1];
+        final enemy = Invader(spec);
+        enemy.initialize();
+        if (!isBoss && spec.boss) {
+          final fallback = roundSpecs[wave - 2 < 0 ? 0 : wave - 2];
+          final normal = Invader(fallback);
+          normal.initialize();
+          invaders.add(normal);
+        } else {
+          invaders.add(enemy);
+        }
+        spawned++;
+      }
+      for (final enemy in invaders) {
+        enemy.progress += enemy.boss ? .005 : .009;
+      }
+      for (final enemy in invaders) {
+        if (enemy.progress >= 1) enemy.progress -= 1;
+      }
+      if (invaders.length >= enemyLimit) {
+        lost = true;
+        active = false;
+        game.saveBattle(wave, elapsed, coins);
+      }
+      if (!lost && attackTicks >= 3 && invaders.isNotEmpty) {
+        attackTicks = 0;
+        final damageByTarget = <Invader, int>{};
+        for (final unit in defenders) {
+          final target = _nearestEnemyInRange(unit.position, unit.range);
+          if (target != null) {
+            bolts.add(Bolt(unit.position, _enemyPosition(target), unit.faction == Faction.crystal ? cyan : unit.faction == Faction.frontier ? amber : const Color(0xffe38bff)));
+            final damage = unit.damage + upgradeLevels[unit.weapon.index] * 40;
+            damageByTarget[target] = (damageByTarget[target] ?? 0) + damage;
+          }
+        }
+        if (hero.attacks) {
+          final heroTarget = _nearestEnemyInRange(heroSpot, .42);
+          if (heroTarget != null) {
+            bolts.add(Bolt(heroSpot, _enemyPosition(heroTarget), cyan));
+            damageByTarget[heroTarget] = (damageByTarget[heroTarget] ?? 0) + 600;
+          }
+        }
+        for (final entry in damageByTarget.entries) {
+          final target = entry.key;
+          if (!invaders.contains(target)) continue;
+          target.hit(entry.value);
+          if (target.totalHealth <= 0 || target.hp <= 0) {
+            invaders.remove(target);
+            kills++;
+            coins += target.boss ? 32 : 9;
+          }
+        }
+      }
+      if (!lost && spawned >= total && invaders.isEmpty && active) {
+        if (wave >= 50) {
+          won = true;
+          active = false;
+          game.saveBattle(wave, elapsed, coins);
+        } else {
+          wave++;
+          spawned = 0;
+          spawnTicks = 0;
+          coins += 25;
+          game.saveBattle(wave, elapsed, coins);
+          flash(t('방어 성공 · 골드 +25','Wave clear · +25 gold'));
+        }
+      }
+    });
+    if (game.high && active) motion.forward(from:0);
+  }
+
+  void summon() {
+    if (coins < 20 || defenders.length >= 30 || lost || won) {
+      flash(coins < 20 ? t('골드가 부족합니다','Not enough gold') : t('최대 30기까지 배치할 수 있어요','Ally limit reached'));
+      return;
+    }
+    setState(() {
+      coins -= 20;
+      final roll = random.nextDouble();
+      final rank = roll < .012 ? Rank.legendary : roll < .09 ? Rank.epic : roll < .32 ? Rank.rare : Rank.common;
+      final entry = allyPool[random.nextInt(allyPool.length)];
+      defenders.add(Defender(entry.$1, entry.$2, rank, entry.$3, entry.$4, position: _randomAllyPosition()));
+      selectedDefenderIndex = defenders.length - 1;
+      game.tap();
+      revealLast();
+    });
+  }
+
+  bool get canCombine {
+    if (selectedForCombine.length != 3) return false;
+    final chosen = selectedForCombine.map((i) => defenders[i]).toList();
+    final first = chosen.first;
+    return first.rank != Rank.legendary &&
+        chosen.every((unit) => unit.name == first.name && unit.rank == first.rank);
+  }
+
+
+  void combineSelected() {
+    if (!canCombine) return;
+    final indices = selectedForCombine.toList()..sort();
+    final source = defenders[indices.first];
+    final nextRank = Rank.values[source.rank.index + 1];
+    final position = Offset(
+      indices.fold<double>(0, (sum, i) => sum + defenders[i].position.dx) / 3,
+      indices.fold<double>(0, (sum, i) => sum + defenders[i].position.dy) / 3,
+    );
+    final entry = allyPool[random.nextInt(allyPool.length)];
+    setState(() {
+      for (final index in indices.reversed) {
+        defenders.removeAt(index);
+      }
+      final result = Defender(entry.$1, entry.$2, nextRank, entry.$3, entry.$4, position: _clampToFriendlyZone(position));
+      defenders.add(result);
+      selectedForCombine.clear();
+      selectedDefenderIndex = defenders.length - 1;
+      game.tap(merge: true);
+      revealLast();
+      flash(t('조합 성공  ','Merged  ') + allyName(game,result.sprite));
+    });
+  }
+
+
+  void select(int i) {
+    setState(() {
+      selectedDefenderIndex = i;
+      if (selectedForCombine.remove(i)) return;
+      if (selectedForCombine.length == 3) selectedForCombine.clear();
+      selectedForCombine.add(i);
+    });
+    if (selectedForCombine.length==3 && !canCombine) {
+      flash(t('전설을 제외한 같은 종류·등급 3기를 선택하세요','Select 3 identical units below legendary'));
+    }
+  }
+
+  Future<void> info() async {
+    modal = true;
+    await popup(context,heroName(game,hero),Column(children:[
+      tile(game.cast,portraits[hero.faction.spriteIndex],side:96),
+      Text(ability(game,hero)), const SizedBox(height: 12),
+      Text(t('12시 고정 영웅 · 소환 및 조합 제외','Fixed hero · Cannot summon or merge'),style:const TextStyle(color:amber)),
+    ]));
+    modal = false;
+  }
+
+  Future<void> upgrade() async {
+    modal = true;
+    await popup(context,t('강화','Upgrade'),StatefulBuilder(builder:(ctx,refresh) => Column(children:[
+      label(t('보유 골드  $coins','Gold  $coins'),20,amber),
+      for (final group in WeaponGroup.values) Builder(builder: (_) {
+        final level = upgradeLevels[group.index];
+        final price = group.costAt(level);
+        final names = [for(int i=0;i<allyPool.length;i++) if (allyPool[i].$3==group) allyName(game,i)];
+        final enabled = group.costKnown && names.isNotEmpty;
+        return ListTile(contentPadding:EdgeInsets.zero,
+          title:Text('${groupName(game,group)}  Lv.$level',style:const TextStyle(fontSize:16)),
+          subtitle:Text(names.join(' · ')),
+          trailing:TextButton(onPressed:enabled && coins>=price ? (){
+            setState(() { coins-=price; upgradeLevels[group.index]++; });
+            game.tap();
+            refresh((){});
+          }:null,child:Text(enabled ? t('$price 골드','$price Gold') : t('준비 중','Locked'))));
+      }),
+    ])));
+    modal = false;
+  }
+
+  void exit() {
+    game.saveBattle(wave,elapsed,coins);
+    Navigator.of(context).pop();
+  }
+
+  void pause() => setState(() { paused = !paused; drag = -1; });
+
+  Widget overlay() => ColoredBox(color: const Color(0xb309051b),
+    child: Center(child: SizedBox(width:285,child:frame(Column(mainAxisSize:MainAxisSize.min,children:[
+      const SizedBox(height: 10),
+      label(won ? t('방어 성공','Victory') : lost ? t('방어 실패','Defeat') : t('일시정지','Paused'),28,amber),
+      const SizedBox(height: 8),
+      label('WAVE $wave    ${clock(elapsed)}    ${t('처치','Kills')} $kills'),
+      if (lost) label(t('적이 100기에 도달했습니다','Enemy limit reached'),16,red),
+      const SizedBox(height: 14),
+      SizedBox(height:54,child: button(active ? t('계속하기','Resume') : t('다시 시작','Retry'),(){
+        if (active) { pause(); } else {
+          Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => SurvivalScreen(game)));
+        }
+      },gold:true)),
+      SizedBox(height:50,child:button(t('설정','Settings'),() async {
+        await Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>SettingsPage(game)));
+        if(mounted) setState((){});
+      })),
+      SizedBox(height:50,child:button(t('메인으로','Main menu'),exit)),
+    ])))));
+
+  Widget counter(double w, Rect icon,String title, int n,int max,Color color) =>
+    Expanded(child:Column(children:[
+      Expanded(child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+        tile(game.atlas,icon,side:w*.058), SizedBox(width:w*.014),
+        Flexible(child:label('$title   $n / $max',w*.045)),
+      ])),
+      SizedBox(height:w*.022,child:meter(n/max,color)),
+    ]));
+
+  Widget hud(double w) => Column(children:[
+    SizedBox(height:w*.103, child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      SizedBox(width:w*.12,child:press(t('일시정지','Pause'),pause,
+        tile(game.atlas,const Rect.fromLTRB(15,779,73,828),fit:BoxFit.fill))),
+      Expanded(flex:5,child:frame(Center(child:label('WAVE $wave / 50',w*.046)))),
+      Expanded(flex:3,child:frame(Row(children:[
+        tile(game.atlas,const Rect.fromLTRB(282,786,306,819),side:w*.044),
+        Expanded(child:label(clock(elapsed),w*.042)),
+      ]),pad:8)),
+      Expanded(flex:3,child:frame(Row(children:[
+        tile(game.atlas,const Rect.fromLTRB(401,788,432,818),side:w*.05),
+        Expanded(child:label('$coins',w*.043,amber)),
+      ]),pad:8)),
+    ])),
+    SizedBox(height:w*.114,child:frame(Row(children:[
+      counter(w,const Rect.fromLTRB(54,839,82,865),t('적','Foes'),invaders.length,enemyLimit,red),
+      const VerticalDivider(color:amber),
+      counter(w,const Rect.fromLTRB(307,838,343,864),t('아군','Allies'),defenders.length,30,cyan),
+    ]),pad:8)),
+  ]);
+
+  Widget field(double w) => SizedBox.square(dimension:w,child:GestureDetector(
+    behavior:HitTestBehavior.opaque,
+    onTapUp:(details){
+      final point = details.localPosition;
+      if ((point/side-heroSpot).distance<.061) { info(); return; }
+      setState(() => selectedDefenderIndex=unitAt(point));
+    },
+    onPanStart:(details) {
+      drag = unitAt(details.localPosition);
+      if (drag>=0) setState(()=>selectedDefenderIndex=drag);
+    },
+    onPanUpdate:(details){
+      if (drag<0 || drag>=defenders.length) return;
+      setState(()=>defenders[drag].position=_clampToFriendlyZone(details.localPosition/side));
+    },
+    onPanEnd:(_)=>drag=-1,
+    onPanCancel:()=>drag=-1,
+    child:Stack(fit:StackFit.expand,children:[
+      RepaintBoundary(child:RawImage(image:game.board,fit:BoxFit.fill,
+        filterQuality:game.high ? FilterQuality.medium : FilterQuality.none)),
+      ClipRect(child:CustomPaint(painter:FieldPainter(game,hero,defenders,invaders,bolts,
+        selectedDefenderIndex,selectedForCombine,motion))),
+    ])));
+
+  Widget portraitsBar(double w) => SizedBox(height:w*.165,child:frame(
+    defenders.isEmpty ? Center(child:label(t('소환을 눌러 아군을 배치하세요','Tap Summon to deploy your allies'),w*.042))
+    : ListView.builder(controller:strip,scrollDirection:Axis.horizontal,
+      itemCount:defenders.length,itemBuilder:(_,i){
+        final unit=defenders[i];
+        final marked=selectedForCombine.contains(i);
+        final name=allyName(game,unit.sprite);
+        return SizedBox(width:w*.164,child:press(name,()=>select(i),
+          frame(Stack(fit:StackFit.expand,children:[
+            tile(game.allies,allyRect(game.allies,unit.sprite)),
+            if (marked) const Align(alignment:Alignment.topRight,child:Icon(Icons.check_circle,color:amber,size:15)),
+            Align(alignment:Alignment.bottomCenter,child:Container(height:3,color:unit.rank.color)),
+          ]),trim:marked ? amber : unit.rank.color,
+            fill:marked ? const Color(0xff765331) : bg,pad:6)));
+      }),pad:7));
+
+  Widget commands(double w) => SizedBox(height:math.max(45.0,w*.106),child:Row(
+    crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Expanded(flex:4,child:artButton(game,const Rect.fromLTRB(18,1479,204,1531),
+        '소환 20 골드','Summon 20',summon,gold:true,icon:Icons.casino)),
+      Expanded(flex:3,child:artButton(game,const Rect.fromLTRB(209,1479,349,1531),
+        '조합','Merge',(){
+          if (canCombine) { combineSelected(); }
+          else { flash(t('같은 종류·등급 3기를 선택하세요 (전설 제외)','Select 3 matching units below legendary')); }
+        },icon:Icons.swap_horiz)),
+      Expanded(flex:3,child:artButton(game,const Rect.fromLTRB(354,1479,493,1531),
+        '강화','Upgrade',upgrade,icon:Icons.hardware)),
+    ]));
+
+  String selection() {
+    if (tip.isNotEmpty) return tip;
+    if (selectedForCombine.isNotEmpty) {
+      return canCombine ? t('조합 가능  3 / 3  ·  다음 등급 무작위 소환','Merge ready  3 / 3')
+        : t('조합 선택  ${selectedForCombine.length} / 3  ·  같은 종류와 등급','Merge  ${selectedForCombine.length} / 3  ·  Match type and rank');
+    }
+    if (selectedDefenderIndex < 0) return t('영웅 터치 · 아군 드래그 이동','Tap hero · Drag allies to move');
+    final unit = defenders[selectedDefenderIndex];
+    final damage = unit.damage + upgradeLevels[unit.weapon.index]*40;
+    return '${rankName(game,unit.rank)} ${allyName(game,unit.sprite)}   ${t('공격','ATK')} $damage   ${t('사거리','Range')} ${(unit.range*100).round()}%';
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop:false,
+    onPopInvokedWithResult:(didPop,_) {
+      if (!didPop) { if (!active) { exit(); } else { pause(); } }
+    },
+    child:Portrait((w,h) {
+      final inner = w*.95;
+      final height = h - inner*(.217+.165) - math.max(45.0,inner*.106) - 10;
+      side = math.min(w,height);
+      return Stack(fit:StackFit.expand,children:[
+        Column(children:[
+          const SizedBox(height:4),
+          SizedBox(width:inner,child:hud(inner)),
+          Expanded(child:Stack(fit:StackFit.expand,children:[
+            RepaintBoundary(child:CustomPaint(painter:_StarField())),
+            if(height-side > w*.29)
+              Positioned(top:(height-side)*.25-w*.047,left:w*.07,right:w*.07,height:w*.094,
+                child:press(heroName(game,hero),info,Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+                  tile(game.cast,portraits[hero.faction.spriteIndex],side:w*.092),
+                  const SizedBox(width:6),
+                  Flexible(child:label(heroName(game,hero),w*.047,amber)),
+                  const SizedBox(width:8),
+                  const Icon(Icons.info_outline,color:cream,size:16),
+                ]))),
+            Center(child:Stack(
+            alignment:Alignment.center,children:[
+              field(side),
+              if (height-side<w*.18) Positioned(bottom:side*.018,left:side*.03,right:side*.03,child:IgnorePointer(
+                child:Center(child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:3),
+                  color:const Color(0xd4100e29),child:label(selection(),side*.034,canCombine ? amber : cream))))),
+            ])),
+            if (height-side>=w*.18) Positioned(bottom:(height-side)*.25-w*.03,left:w*.03,right:w*.03,
+              height:w*.06,child:label(selection(),w*.04,canCombine ? amber : cream)),
+          ])),
+          SizedBox(width:inner,child:portraitsBar(inner)),
+          SizedBox(width:inner,child:commands(inner)),
+          const SizedBox(height:6),
+        ]),
+        if (paused || lost || won) Positioned.fill(child:overlay()),
+      ]);
+    }));
+}
+

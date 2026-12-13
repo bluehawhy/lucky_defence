@@ -7,6 +7,8 @@ environment:
   sdk: ">=3.3.0 <4.0.0"
 
 dependencies:
+  shared_preferences: ^2.3.2
+  audioplayers: ^6.1.0
   flutter:
     sdk: flutter
 
@@ -20,3 +22,10 @@ flutter:
   assets:
     - assets/sprites/pixel-roster-sample.png
     - assets/backgrounds/pixel-battlefield.webp
+    - assets/sprites/allies.png
+    - assets/backgrounds/sky-atlas.webp
+    - assets/audio/
+  fonts:
+    - family: DoHyeon
+      fonts:
+        - asset: assets/fonts/DoHyeon-Regular.ttf

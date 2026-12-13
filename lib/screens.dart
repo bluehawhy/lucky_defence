@@ -1,0 +1,266 @@
+part of 'main.dart';
+
+class SkyHome extends StatefulWidget {
+  const SkyHome({super.key});
+  @override
+  State<SkyHome> createState() => _SkyHomeState();
+}
+
+class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
+  final game = GameData();
+  double progress = 0;
+  bool ready = false, failed = false, illustrated = false;
+  String t(String ko,String en) => game.t(ko,en);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    load();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && game.started) {
+      game.syncMusic();
+    } else if (game.started) {
+      game.musicPlayer.pause();
+    }
+  }
+
+  Future<void> load() async {
+    try {
+      if (!illustrated) {
+        game.atlas = await game.load('backgrounds/sky-atlas.webp');
+        if (!mounted) return;
+        setState(() => illustrated = true);
+      }
+      final start = DateTime.now();
+      await game.restore();
+      if (!mounted) return;
+      setState(() => progress = .22);
+      game.cast = await game.load('sprites/pixel-roster-sample.png');
+      if (!mounted) return;
+      setState(() => progress = .47);
+      game.allies = await game.load('sprites/allies.png');
+      if (!mounted) return;
+      setState(() => progress = .78);
+      game.board = await game.load('backgrounds/pixel-battlefield.webp');
+      await Future<void>.delayed(Duration(milliseconds: math.max(0, 1250 - DateTime.now().difference(start).inMilliseconds)));
+      if (!mounted) return;
+      setState(() => progress = 1);
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      if (mounted) setState(() => ready = true);
+    } catch (e) {
+      debugPrint('Loading: $e');
+      if (mounted) setState(() => failed = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    game.dispose();
+    super.dispose();
+  }
+
+  void open(Widget page) {
+    game.tap();
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  }
+
+  Widget welcome(double w, double h) => Stack(fit: StackFit.expand, children: [
+    if (illustrated) ...[
+      tile(game.atlas, const Rect.fromLTRB(313,6,431,52),fit:BoxFit.cover),
+      Positioned(left:0,right:0,top:(h-w*1.49)*.45,height:w*1.32,
+        child:ShaderMask(blendMode:BlendMode.dstIn,
+          shaderCallback:(r)=>const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
+            colors:[Colors.transparent,Colors.white,Colors.white,Colors.transparent],
+            stops:[0,.034,.93,1]).createShader(r),
+          child:tile(game.atlas,const Rect.fromLTRB(5,5,507,654),fit:BoxFit.fill))),
+      const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+        begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [.76,1],
+        colors: [Colors.transparent, bg]))),
+    ] else const Center(child: CircularProgressIndicator(color: amber)),
+    Positioned(left: w*.09, right: w*.09, bottom: h*.042, child: failed
+      ? SizedBox(height: 56, child: button('다시 불러오기', () {
+          setState(() { failed = false; progress = 0; });
+          load();
+        }))
+      : Column(children: [
+          label(t('✦  전투 준비 중  ✦','✦  Preparing  ✦'), w*.065),
+          const SizedBox(height: 8),
+          SizedBox(height: w*.07, child: TweenAnimationBuilder<double>(
+            duration: const Duration(milliseconds: 330), tween: Tween(begin: 0.0, end: progress),
+            builder: (_,v,__) => Stack(fit: StackFit.expand, children: [
+              meter(v,cyan), Align(alignment: Alignment.centerRight,
+                child: Padding(padding: const EdgeInsets.only(right: 9), child: label('${(v*100).round()}%', w*.04))),
+            ]))),
+        ])),
+  ]);
+
+  void guide({bool summon = false}) {
+    game.tap();
+    popup(context, summon ? t('소환','Summon') : t('유닛 도감','Collection'),
+      Column(children: [
+        Text(t('전투 중 20골드로 아군 1기를 소환합니다. 같은 종류·등급 3기를 조합하면 다음 등급 1기가 무작위로 나옵니다.',
+          'Summon one ally for 20 gold in battle. Merge three identical allies of the same rank for a random ally one rank higher.')),
+        const SizedBox(height: 9),
+        label(t('일반 68% · 희귀 23% · 정예 7.8% · 전설 1.2%', 'Common 68% · Rare 23% · Elite 7.8% · Legend 1.2%'), 16, amber),
+        for (var i=0; i<allyPool.length; i++) ListTile(
+          leading: tile(game.allies, allyRect(game.allies,i), side: 46),
+          title: Text(allyName(game,i)), subtitle: Text(groupName(game,allyPool[i].$3))),
+        if (summon) SizedBox(height: 55, child: button(t('생존 전투 시작','Start battle'), () {
+          Navigator.pop(context);
+          open(SurvivalScreen(game));
+        }, gold: true))
+        else ...[
+          const Divider(), label(t('고정 영웅 22종','22 heroes'), 22, amber),
+          Text(t('전투 시작 시 한 명이 12시에 배치됩니다. 소환 및 조합 대상에서 제외됩니다.',
+              'One hero guards the north at the start. Heroes cannot be summoned or merged.')),
+          for (final hero in heroes) ListTile(
+            leading: tile(game.cast, portraits[hero.faction.spriteIndex], side: 45),
+            title: Text(heroName(game,hero)), subtitle: Text(ability(game,hero))),
+        ]
+      ]));
+  }
+
+  Widget lobby(double w, double h) => Column(children: [
+    Expanded(child: Stack(fit: StackFit.expand, children: [
+      tile(game.atlas,const Rect.fromLTRB(313,6,431,52),fit:BoxFit.cover),
+      Positioned(bottom:0,left:0,right:0,height:w*.88,
+        child:ShaderMask(blendMode:BlendMode.dstIn,
+          shaderCallback:(r)=>const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
+            colors:[Colors.transparent,Colors.white],stops:[0,.12]).createShader(r),
+          child:tile(game.atlas,const Rect.fromLTRB(518,91,1018,489),fit:BoxFit.fill))),
+      if(h>w*1.76) Positioned(top:w*.18,left:0,right:0,height:h-w*1.63,
+        child:Center(child:AspectRatio(aspectRatio:1.84,child:ShaderMask(blendMode:BlendMode.dstIn,
+          shaderCallback:(r)=>const RadialGradient(radius:.66,colors:[Colors.white,Colors.white,Colors.transparent],
+            stops:[0,.71,1]).createShader(r),
+          child:tile(game.atlas,const Rect.fromLTRB(67,20,454,239),fit:BoxFit.contain))))),
+      Positioned(top: w*.014,left: w*.02,right: w*.02,height: w*.15,
+        child: Row(children: [
+          Expanded(flex: 5,child: frame(Row(children: [
+            tile(game.atlas,const Rect.fromLTRB(530,12,610,90),side:w*.105),
+            const SizedBox(width: 5),
+            Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Flexible(child: label(t('수호대장','Captain'), w*.045)),
+              Flexible(child: label('WAVE ${game.bestWave}',w*.034,amber)),
+            ])),
+          ]),pad:7)),
+          SizedBox(width:w*.03),
+          Expanded(flex: 4, child: Tooltip(message: t('최근 전투 골드','Last battle gold'),
+            child: SizedBox(height:w*.112,child: frame(Row(children:[
+              tile(game.atlas,const Rect.fromLTRB(789,34,820,64),side:w*.055),
+              Expanded(child: label('${game.gold}',w*.05)),
+            ]),pad:8)))),
+          SizedBox(width:w*.02),
+          SizedBox.square(dimension:w*.117, child: press(t('설정','Settings'), () => open(SettingsPage(game)),
+            tile(game.atlas,const Rect.fromLTRB(952,21,1008,77),fit:BoxFit.fill))),
+        ])),
+    ])),
+    Padding(padding: EdgeInsets.fromLTRB(w*.023,0,w*.023,w*.028), child: Column(children:[
+      SizedBox(height: w*.135,child: frame(Row(children:[
+        tile(game.atlas,const Rect.fromLTRB(557,505,599,541),side:w*.074),
+        Expanded(flex: 5,child: label(t('최고 생존 기록','Best run'),w*.044)),
+        const VerticalDivider(color: amber),
+        Expanded(flex: 4,child: label(clock(game.seconds.toDouble()),w*.057)),
+        const VerticalDivider(color: amber),
+        Expanded(flex: 4,child: label('WAVE ${game.bestWave}',w*.043)),
+      ]))),
+      SizedBox(height:w*.013),
+      SizedBox(height:w*.226,width:double.infinity,child:artButton(game,const Rect.fromLTRB(529,560,1006,672),
+        '생존 전투 시작','Start battle',()=>open(SurvivalScreen(game)),gold:true,icon:Icons.shield)),
+      SizedBox(height:w*.012),
+      SizedBox(height:w*.143,child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Expanded(child:artButton(game,const Rect.fromLTRB(530,678,762,749),'유닛 도감','Collection',()=>guide(),icon:Icons.menu_book)),
+        SizedBox(width:w*.02),
+        Expanded(child:artButton(game,const Rect.fromLTRB(773,678,1004,749),'소환','Summon',()=>guide(summon:true),icon:Icons.casino)),
+      ])),
+    ])),
+  ]);
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: (_) {
+      if (!game.started || game.musicPlayer.state != PlayerState.playing) {
+        game.started = true;
+        game.syncMusic();
+      }
+    },
+    child: ListenableBuilder(listenable: game,builder: (_,__) => Portrait(ready ? lobby : welcome)));
+}
+
+class SettingsPage extends StatelessWidget {
+  const SettingsPage(this.game, {super.key});
+  final GameData game;
+  String t(String ko,String en) => game.t(ko,en);
+
+  Widget row(double w,Rect src,String title,String key,bool value,{List<String>? options}) {
+    void change(bool v) {
+      game.setting(key,v);
+      game.tap();
+    }
+    final control = frame(Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+      if (!value && options == null) const Icon(Icons.square_rounded, color: cream, size: 16),
+      Flexible(child: label(options == null ? (value ? 'ON' : 'OFF') : options[value?1:0],w*.044)),
+      if (options != null) const Icon(Icons.arrow_drop_down,color: amber)
+      else if (value) const Icon(Icons.square_rounded, color: cream, size: 16),
+    ]),pad:6,fill: options == null && value ? const Color(0xff008f9e) : panel,
+       trim: options == null ? (value ? cyan : Colors.grey) : amber);
+    return Expanded(child: Row(children: [
+      tile(game.atlas,src,side:w*.082), SizedBox(width:w*.024),
+      Expanded(child: Align(alignment:Alignment.centerLeft, child:label(title,w*.051))),
+      SizedBox(width: options == null ? w*.22 : w*.31, height:w*.087,
+        child:options == null ? Semantics(toggled:value,child:press(title,()=>change(!value),control))
+        : PopupMenuButton<bool>(tooltip:title, color:panel,initialValue:value,
+          onSelected:change,itemBuilder:(_)=>[
+            for(final v in [false,true]) PopupMenuItem(value:v,child:Text(options[v?1:0])),
+          ],child:control)),
+    ]));
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(listenable:game,builder:(_,__) =>
+    Portrait((w,h)=>Column(children:[
+      SizedBox(height:w*.21, child:Stack(fit:StackFit.expand,children:[
+        tile(game.atlas,const Rect.fromLTRB(518,773,1019,877),fit:BoxFit.fill),
+        if(game.english) Center(child:SizedBox(width:w*.34,height:w*.11,child:frame(Center(child:label('Settings',w*.054))))),
+        Align(alignment: Alignment.centerLeft, child:SizedBox(width:w*.19,height:w*.2,
+          child:press(t('돌아가기','Back'),()=>Navigator.pop(context),const SizedBox.expand()))),
+      ])),
+      SizedBox(height:w*.61 + (h-w*1.49)*.62, child:Stack(fit:StackFit.expand,children:[
+        Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          SizedBox(width:w*.09,child:tile(game.atlas,const Rect.fromLTRB(518,877,544,1177),fit:BoxFit.fill)),
+          const Spacer(),
+          SizedBox(width:w*.09,child:tile(game.atlas,const Rect.fromLTRB(994,877,1018,1177),fit:BoxFit.fill)),
+        ]),
+        Padding(padding:EdgeInsets.symmetric(horizontal:w*.052),child:frame(Padding(
+          padding:EdgeInsets.symmetric(horizontal:w*.036),
+          child:Column(children:[
+            row(w,const Rect.fromLTRB(582,900,625,941),t('배경 음악','Music'),'music',game.music),
+            const Divider(height:1,color:steelLine),
+            row(w,const Rect.fromLTRB(583,956,624,994),t('효과음','Sound'),'sound',game.sound),
+            const Divider(height:1,color:steelLine),
+            row(w,const Rect.fromLTRB(578,1007,629,1050),t('진동','Haptics'),'vibration',game.vibration),
+            const Divider(height:1,color:steelLine),
+            row(w,const Rect.fromLTRB(582,1061,625,1103),t('언어','Language'),'english',game.english,options:['한국어','English']),
+            const Divider(height:1,color:steelLine),
+            row(w,const Rect.fromLTRB(581,1118,625,1156),t('그래픽 품질','Graphics'),'high',game.high,options:[t('낮음','Low'),t('높음','High')]),
+          ])))),
+      ])),
+      Expanded(child:SizedBox(width:w,child:tile(game.atlas,const Rect.fromLTRB(518,1180,1019,1454),fit:BoxFit.fill))),
+      Padding(padding:EdgeInsets.symmetric(vertical:w*.014,horizontal:w*.045), child:SizedBox(
+        height:w*.138,child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Expanded(child:artButton(game,const Rect.fromLTRB(540,1455,757,1525),'고객 지원','Help',() =>
+            popup(context,t('고객 지원','Help'),Text(t('아군을 누르면 사거리가 표시되고, 드래그하면 이동합니다.\n\n아래 목록에서 같은 종류와 등급의 아군 3기를 선택한 뒤 조합을 누르세요.\n\n배경 음악이 들리지 않으면 기기 음량과 브라우저의 소리 권한을 확인하세요.\n\n설정과 최고 기록은 현재 기기에 저장됩니다.',
+              'Tap an ally to see range. Drag to move. Select three matching portraits of the same rank and tap Merge.\n\nCheck device volume and browser sound permissions for music. Settings and best runs are stored locally.'))),icon:Icons.headset)),
+          SizedBox(width:w*.022),
+          Expanded(child:artButton(game,const Rect.fromLTRB(768,1455,992,1525),'게임 정보','About',() =>
+            popup(context,t('게임 정보','About'),Text(t('운명 방어대\n\n하늘섬에서 50웨이브를 버티세요. 5웨이브마다 보스가 등장합니다. 적이 100기에 도달하면 패배합니다.\n\n글꼴  배달의민족 도현 · SIL OFL 1.1',
+              'Lucky Defense\n\nSurvive 50 waves. A boss arrives every fifth wave. Lose at 100 enemies.\n\nFont  Do Hyeon · SIL OFL 1.1'))),icon:Icons.info_outline)),
+        ]))),
+    ])));
+}
+const steelLine = Color(0xff976d54);
+
