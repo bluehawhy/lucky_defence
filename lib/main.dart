@@ -1028,7 +1028,7 @@ class BattleMapPainter extends CustomPainter {
     }
   }
 
-  void drawUnit(Canvas canvas, Offset center, double radius, Color color, String symbol, {String? label, bool fixed = false})
+  void drawUnit(Canvas canvas, Offset center, double radius, Color color, String symbol, {String? label, bool fixed = false}) {
     canvas.drawCircle(center, radius + 3, Paint()..color = color.withValues(alpha: .18));
     canvas.drawCircle(center, radius, Paint()..color = const Color(0xFF20282B));
     canvas.drawCircle(center, radius, Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = fixed ? 2 : 1.5);
