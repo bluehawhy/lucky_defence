@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 
 void main() => runApp(const LuckyDefenseApp());
@@ -56,6 +58,12 @@ extension FactionInfo on Faction {
         Faction.crystal => '수정회',
         Faction.colony => '균사 군락',
         Faction.drifters => '유랑단',
+      };
+  int get spriteIndex => switch (this) {
+        Faction.frontier => 0,
+        Faction.crystal => 1,
+        Faction.colony => 2,
+        Faction.drifters => 0,
       };
 }
 
@@ -249,10 +257,12 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
   bool active = true, paused = false, lost = false, won = false;
   String notice = '아군은 벙커 안쪽에서 이동하고, 적은 외곽 경로를 따라 진입합니다.';
   bool music = true, sound = true, vibration = true;
+  ui.Image? pixelSheet;
 
   @override
   void initState() {
     super.initState();
+    _loadPixelSheet();
     hero = heroes[random.nextInt(heroes.length)];
     coins += hero.startMinerals;
     timer = Timer.periodic(const Duration(milliseconds: 350), (_) => tick());
@@ -261,7 +271,24 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
   @override
   void dispose() {
     timer?.cancel();
+    pixelSheet?.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadPixelSheet() async {
+    try {
+      final data = await rootBundle.load('assets/sprites/pixel-roster-sample.png');
+      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+      final frame = await codec.getNextFrame();
+      codec.dispose();
+      if (!mounted) {
+        frame.image.dispose();
+        return;
+      }
+      setState(() => pixelSheet = frame.image);
+    } catch (_) {
+      // 에셋 로딩 실패 시 기존 기호 렌더링을 사용합니다.
+    }
   }
 
   Offset _clampToFriendlyZone(Offset normalized) {
@@ -691,7 +718,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
             onTapUp: _arenaTap,
             onPanStart: _arenaPanStart,
             onPanUpdate: _arenaPanUpdate,
-            child: CustomPaint(painter: BattleMapPainter(defenders, invaders, wave, elapsed, hero.name, paused, selectedDefenderIndex)),
+            child: CustomPaint(painter: BattleMapPainter(defenders, invaders, wave, elapsed, hero.name, hero.faction, paused, selectedDefenderIndex, pixelSheet)),
           )),
           Positioned(left: 9, top: 9, child: tag('작전 ' + wave.toString().padLeft(2, '0'), cyan)),
           Positioned(right: 9, top: 9, child: tag('적 ' + invaders.length.toString() + '  ·  처치 ' + kills.toString(), const Color(0xFFD1D7D9))),
@@ -854,14 +881,16 @@ class _SurvivalScreenState extends State<SurvivalScreen> {
 }
 
 class BattleMapPainter extends CustomPainter {
-  BattleMapPainter(this.defenders, this.invaders, this.wave, this.elapsed, this.heroName, this.paused, this.selectedIndex);
+  BattleMapPainter(this.defenders, this.invaders, this.wave, this.elapsed, this.heroName, this.heroFaction, this.paused, this.selectedIndex, this.pixelSheet);
   final List<Defender> defenders;
   final List<Invader> invaders;
   final int wave;
   final double elapsed;
   final String heroName;
+  final Faction heroFaction;
   final bool paused;
   final int selectedIndex;
+  final ui.Image? pixelSheet;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -919,7 +948,11 @@ class BattleMapPainter extends CustomPainter {
     canvas.drawCircle(center, size.width * .135, Paint()..color = const Color(0xFF737E79).withValues(alpha: .5)..style = PaintingStyle.stroke..strokeWidth = 1);
 
     final heroAt = Offset(center.dx, center.dy - size.height * .255);
-    drawUnit(canvas, heroAt, 12, const Color(0xFFE3C47C), '★', label: heroName, fixed: true);
+    if (pixelSheet != null) {
+      drawPixelSprite(canvas, heroAt, heroFaction.spriteIndex, 42, label: heroName);
+    } else {
+      drawUnit(canvas, heroAt, 12, const Color(0xFFE3C47C), '★', label: heroName, fixed: true);
+    }
 
     for (var i = 0; i < defenders.length; i++) {
       final u = defenders[i];
@@ -929,13 +962,21 @@ class BattleMapPainter extends CustomPainter {
         canvas.drawCircle(p, range, Paint()..color = u.rank.color.withValues(alpha: .08));
         canvas.drawCircle(p, range, Paint()..color = u.rank.color.withValues(alpha: .75)..style = PaintingStyle.stroke..strokeWidth = 1.5);
       }
-      drawUnit(canvas, p, 9 + u.level.clamp(0, 6).toDouble(), u.rank.color, u.symbol, label: i == selectedIndex ? u.name : null);
+      if (pixelSheet != null) {
+        drawPixelSprite(canvas, p, u.faction.spriteIndex, 34, label: i == selectedIndex ? u.name : null);
+      } else {
+        drawUnit(canvas, p, 9 + u.level.clamp(0, 6).toDouble(), u.rank.color, u.symbol, label: i == selectedIndex ? u.name : null);
+      }
     }
 
     for (final enemy in invaders) {
       final p = diamondPoint(center, rx * .88, ry * .88, enemy.progress % 1);
       final color = enemy.boss ? const Color(0xFFE07A62) : const Color(0xFFB95551);
-      drawUnit(canvas, p, enemy.boss ? 13 : 8, color, enemy.boss ? '◆' : '✦');
+      if (pixelSheet != null) {
+        drawPixelSprite(canvas, p, 3, enemy.boss ? 43 : 29);
+      } else {
+        drawUnit(canvas, p, enemy.boss ? 13 : 8, color, enemy.boss ? '◆' : '✦');
+      }
       final barWidth = enemy.boss ? 30.0 : 20.0;
       final ratio = (enemy.totalHealth / enemy.maxTotal).clamp(0.0, 1.0).toDouble();
       final bar = Rect.fromCenter(center: p - const Offset(0, 13), width: barWidth, height: 3);
@@ -971,7 +1012,23 @@ class BattleMapPainter extends CustomPainter {
     canvas.drawLine(Offset(rect.left + 4, rect.center.dy), Offset(rect.right - 4, rect.center.dy), Paint()..color = const Color(0xFF59645F)..strokeWidth = 2);
   }
 
-  void drawUnit(Canvas canvas, Offset center, double radius, Color color, String symbol, {String? label, bool fixed = false}) {
+  void drawPixelSprite(Canvas canvas, Offset center, int spriteIndex, double height, {String? label}) {
+    final image = pixelSheet;
+    if (image == null) return;
+    final cellWidth = image.width / 4;
+    final source = Rect.fromLTWH(cellWidth * spriteIndex, 0, cellWidth, image.height.toDouble());
+    final destination = Rect.fromCenter(
+      center: center,
+      width: height * cellWidth / image.height,
+      height: height,
+    );
+    canvas.drawImageRect(image, source, destination, Paint()..filterQuality = FilterQuality.none);
+    if (label != null) {
+      drawText(canvas, label, center + Offset(0, height * .5 + 6), const Color(0xFFE2E5E4), 8, true);
+    }
+  }
+
+  void drawUnit(Canvas canvas, Offset center, double radius, Color color, String symbol, {String? label, bool fixed = false})
     canvas.drawCircle(center, radius + 3, Paint()..color = color.withValues(alpha: .18));
     canvas.drawCircle(center, radius, Paint()..color = const Color(0xFF20282B));
     canvas.drawCircle(center, radius, Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = fixed ? 2 : 1.5);
