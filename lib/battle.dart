@@ -401,16 +401,33 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
         selectedDefenderIndex,selectedForCombine,motion, fadingEnemies, fadeMotion))),
     ])));
 
+  List<int> get _defenderListOrder {
+    final indexes = List<int>.generate(defenders.length, (index) => index);
+    indexes.sort((left, right) {
+      final typeOrder = allyPool.indexOf(defenders[left].type)
+          .compareTo(allyPool.indexOf(defenders[right].type));
+      if (typeOrder != 0) return typeOrder;
+      return defenders[left].rank.index.compareTo(defenders[right].rank.index);
+    });
+    return indexes;
+  }
+
   Widget portraitsBar(double w) => SizedBox(height:w*.165,child:frame(
     defenders.isEmpty ? Center(child:label(t('소환을 눌러 아군을 배치하세요','Tap Summon to deploy your allies'),w*.042))
     : ListView.builder(controller:strip,scrollDirection:Axis.horizontal,
-      itemCount:defenders.length,itemBuilder:(_,i){
+      itemCount:defenders.length,itemBuilder:(_,listIndex){
+        final i = _defenderListOrder[listIndex];
         final unit=defenders[i];
         final marked=selectedForCombine.contains(i);
         final name=unit.type.label(game);
         return SizedBox(width:w*.164,child:press(name,()=>select(i),
           frame(Stack(fit:StackFit.expand,children:[
             characterTile(game.character(unit.type.spriteId)),
+            Align(alignment:Alignment.topCenter,child:Container(
+              padding:const EdgeInsets.symmetric(horizontal:3,vertical:1),
+              color:bg.withValues(alpha:.86),
+              child:label(rankName(game,unit.rank),9,unit.rank.color),
+            )),
             if (marked) const Align(alignment:Alignment.topRight,child:Icon(Icons.check_circle,color:amber,size:15)),
             Align(alignment:Alignment.bottomCenter,child:Container(height:3,color:unit.rank.color)),
           ]),trim:marked ? amber : unit.rank.color,
