@@ -1,0 +1,9 @@
+{
+  "name": "운명 방어대",
+  "short_name": "운명 방어대",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#090d12",
+  "theme_color": "#090d12",
+  "description": "벙커 방어선을 지키는 2D 생존 디펜스"
+}
