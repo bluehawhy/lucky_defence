@@ -203,11 +203,14 @@ const allyPool = <(String, String, WeaponGroup, Faction)>[
   ('포자 투척수', '✣', WeaponGroup.colonySpore, Faction.colony),
   ('강철 수호기', '▤', WeaponGroup.frontierHeavy, Faction.frontier),
   ('유영 날개', '✦', WeaponGroup.colonyWing, Faction.colony),
+  ('하늘 정찰대', '✈', WeaponGroup.frontierAir, Faction.frontier),
+  ('수정 날개', '✧', WeaponGroup.crystalAir, Faction.crystal),
 ];
 
 String allyName(GameData game,int i) => game.t(allyPool[i].$1,const [
   'Frontier Scout','Flame Guard','Crystal Lancer','Crystal Archer',
   'Thorn Hunter','Spore Slinger','Iron Warden','Moonwing',
+  'Sky Scout','Crystal Wing',
 ][i]);
 
 String rankName(GameData game, Rank rank) =>

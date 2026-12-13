@@ -42,7 +42,8 @@ class _Slice extends CustomPainter {
 
 Rect allyRect(ui.Image sheet, int index) {
   final w = sheet.width / 4, h = sheet.height / 2;
-  return Rect.fromLTWH((index % 4)*w, (index ~/ 4)*h, w, h);
+  final atlasIndex = index == 8 ? 0 : index == 9 ? 7 : index;
+  return Rect.fromLTWH((atlasIndex % 4)*w, (atlasIndex ~/ 4)*h, w, h);
 }
 
 const portraits = [
