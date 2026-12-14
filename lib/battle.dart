@@ -1,5 +1,41 @@
 part of 'main.dart';
 
+Future<void> _enterBattle(BuildContext context, GameData game, {bool retry = false}) async {
+  final navigator = Navigator.of(context);
+  if (ModalRoute.of(context)?.isCurrent != true) return;
+  final loading = DialogRoute<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => const PopScope(
+      canPop: false,
+      child: Center(child: CircularProgressIndicator(color: amber)),
+    ),
+  );
+  // Cover both start buttons while the account debit is in progress.
+  if (game.session.linked) navigator.push(loading);
+  String? error;
+  try {
+    await game.useEnergy();
+  } catch (e) {
+    error = e is String ? e : game.t('행동력을 확인하지 못했어요. 연결 상태를 확인해 주세요.',
+        'Unable to check energy. Check your connection.');
+  } finally {
+    if (navigator.mounted && loading.isActive) navigator.removeRoute(loading);
+  }
+  if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return;
+  if (error != null) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+    return;
+  }
+  if (!retry) game.tap();
+  final route = MaterialPageRoute<void>(builder: (_) => SurvivalScreen(game));
+  if (retry) {
+    navigator.pushReplacement(route);
+  } else {
+    navigator.push(route);
+  }
+}
+
 class SurvivalScreen extends StatefulWidget {
   const SurvivalScreen(this.game, {super.key});
   final GameData game;
@@ -347,13 +383,10 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       if (lost) label(t('적이 100기에 도달했습니다','Enemy limit reached'),16,red),
       const SizedBox(height: 14),
       SizedBox(height:54,child: button(active ? t('계속하기','Resume') : t('다시 시작','Retry'),(){
-        if (active) { pause(); } else {
-          if (!game.useEnergy()) {
-            flash(t('행동력이 부족합니다. 10분마다 1개가 회복됩니다.',
-                'Not enough energy. One recovers every 10 minutes.'));
-            return;
-          }
-          Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => SurvivalScreen(game)));
+        if (active) {
+          pause();
+        } else {
+          _enterBattle(context, game, retry: true);
         }
       },gold:true)),
       SizedBox(height:50,child:button(t('설정','Settings'),() async {

@@ -7,6 +7,7 @@ import secrets
 import smtplib
 import ssl
 import unicodedata
+from datetime import timedelta
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -48,7 +49,7 @@ async def protect(request: Request, call_next):
     if response.status_code >= 400:
         route = request.scope["path"]
         if route not in {"/auth/email-link", "/auth/verify", "/auth/status", "/auth/logout",
-                         "/auth/profile", "/auth/rankings"}:
+                         "/auth/profile", "/auth/rankings", "/auth/battle-start"}:
             route = "other"
         logger.warning("API request failed: %s %s status=%d", request.method,
                        route, response.status_code)
@@ -209,7 +210,12 @@ def verified_account(conn, authorization):
     return row[0]
 
 
-class ProfileUpdate(BaseModel):
+class EnergySeed(BaseModel):
+    legacyEnergy: int = Field(default=10, strict=True, ge=0, le=10)
+    legacyElapsedSeconds: int = Field(default=0, strict=True, ge=0, lt=600)
+
+
+class ProfileUpdate(EnergySeed):
     wave: int = Field(default=0, strict=True, ge=0, le=50)
     seconds: int = Field(default=0, strict=True, ge=0, le=86400)
     nickname: str | None = Field(default=None, max_length=100)
@@ -225,6 +231,43 @@ def public_name(value):
     return name
 
 
+MAX_ENERGY = 10
+RECOVERY = timedelta(minutes=10)
+
+
+def account_state(conn, account, body, *, spend=False, name=None, legacy_name=None):
+    # Serialize energy, nickname and record changes for this account across devices.
+    old_name, balance, anchor = conn.execute("""
+        SELECT nickname, energy, energy_updated_at FROM ld_accounts
+        WHERE id=%s FOR UPDATE
+    """, (account,)).fetchone()
+    now = conn.execute("SELECT clock_timestamp()").fetchone()[0]
+    nickname = name or old_name or legacy_name
+    if anchor is None:
+        # Import the device balance once. Never trust a device timestamp.
+        balance = body.legacyEnergy
+        anchor = now - timedelta(seconds=body.legacyElapsedSeconds)
+    ticks = max(0, (now - anchor) // RECOVERY)
+    balance = min(MAX_ENERGY, balance + ticks)
+    anchor = now if balance == MAX_ENERGY else anchor + ticks * RECOVERY
+    started = spend and balance > 0
+    if started:
+        balance -= 1
+    conn.execute("""
+        UPDATE ld_accounts SET nickname=%s, energy=%s, energy_updated_at=%s WHERE id=%s
+    """, (nickname, balance, anchor, account))
+    elapsed = max(0, int((now - anchor).total_seconds()))
+    return {"nickname": nickname, "energy": balance, "energyElapsedSeconds": elapsed,
+            "started": started}
+
+
+@app.post("/auth/battle-start")
+def battle_start(body: EnergySeed, authorization: str = Header(default="")):
+    with db() as conn:
+        account = verified_account(conn, authorization)
+        return account_state(conn, account, body, spend=True)
+
+
 @app.post("/auth/profile")
 def profile(body: ProfileUpdate, authorization: str = Header(default="")):
     with db() as conn:
@@ -234,21 +277,20 @@ def profile(body: ProfileUpdate, authorization: str = Header(default="")):
             raise HTTPException(422, "invalid_nickname")
         if not body.wave and body.seconds:
             raise HTTPException(422, "invalid_record")
-        # Keep wave and time as a pair, even if two devices submit at once.
-        # Only an explicit edit can replace an existing server nickname.
-        row = conn.execute("""
-            INSERT INTO ld_player_profiles AS p (account_id, nickname, best_wave, best_seconds)
-            VALUES (%s, %s, %s, %s)
-            ON CONFLICT (account_id) DO UPDATE SET
-                nickname = COALESCE(%s::text, p.nickname, EXCLUDED.nickname),
-                best_wave = GREATEST(p.best_wave, EXCLUDED.best_wave),
-                best_seconds = CASE
-                    WHEN EXCLUDED.best_wave > p.best_wave THEN EXCLUDED.best_seconds
-                    WHEN EXCLUDED.best_wave = p.best_wave THEN GREATEST(p.best_seconds, EXCLUDED.best_seconds)
-                    ELSE p.best_seconds END
-            RETURNING nickname, best_wave, best_seconds
-        """, (account, name or public_name(body.legacyNickname), body.wave, body.seconds, name)).fetchone()
-    return {"nickname": row[0], "wave": row[1], "seconds": row[2]}
+        state = account_state(conn, account, body, name=name,
+                              legacy_name=public_name(body.legacyNickname))
+        if body.wave:
+            conn.execute("""
+                INSERT INTO ld_game_records AS g (account_id, best_wave, best_seconds)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (account_id) DO UPDATE SET
+                    best_wave = EXCLUDED.best_wave, best_seconds = EXCLUDED.best_seconds
+                WHERE (EXCLUDED.best_wave, EXCLUDED.best_seconds) > (g.best_wave, g.best_seconds)
+            """, (account, body.wave, body.seconds))
+        record = conn.execute("""
+            SELECT best_wave, best_seconds FROM ld_game_records WHERE account_id=%s
+        """, (account,)).fetchone() or (0, 0)
+    return {**state, "wave": record[0], "seconds": record[1]}
 
 
 @app.post("/auth/rankings")
@@ -257,13 +299,14 @@ def rankings(authorization: str = Header(default="")):
         account = verified_account(conn, authorization)
         rows = conn.execute("""
             WITH ranked AS (
-                SELECT account_id, nickname, best_wave, best_seconds,
+                SELECT account_id, best_wave, best_seconds,
                        rank() OVER (ORDER BY best_wave DESC, best_seconds DESC) AS place,
                        row_number() OVER (ORDER BY best_wave DESC, best_seconds DESC, account_id) AS num
-                FROM ld_player_profiles WHERE best_wave > 0
+                FROM ld_game_records
             )
-            SELECT account_id, nickname, best_wave, best_seconds, place FROM ranked
-            WHERE num <= 100 OR account_id = %s ORDER BY num
+            SELECT r.account_id, a.nickname, r.best_wave, r.best_seconds, r.place
+            FROM ranked r JOIN ld_accounts a ON a.id = r.account_id
+            WHERE r.num <= 100 OR r.account_id = %s ORDER BY r.num
         """, (account,)).fetchall()
     entries = [{"playerId": user, "nickname": name, "wave": wave, "seconds": seconds, "rank": place}
                for user, name, wave, seconds, place in rows]

@@ -68,16 +68,7 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
   }
 
-  void startBattle() {
-    if (!game.useEnergy()) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(t('행동력이 부족합니다. 10분마다 1개가 회복됩니다.',
-            'Not enough energy. One recovers every 10 minutes.')),
-      ));
-      return;
-    }
-    open(SurvivalScreen(game));
-  }
+  void startBattle() => _enterBattle(context, game);
 
   Widget welcome(double w, double h) => Stack(fit: StackFit.expand, children: [
     if (illustrated) ...[

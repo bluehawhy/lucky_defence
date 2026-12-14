@@ -124,22 +124,36 @@ class GameData extends ChangeNotifier {
   // Keep background score uploads and explicit edits in order on this device.
   Future<void> _profileQueue = Future<void>.value();
 
-  Future<void> syncProfile({String? newName}) {
+  Future<void> syncProfile({String? newName}) => _accountRequest(newName: newName);
+
+  Future<void> _accountRequest({String? newName, bool start = false}) {
     final owner = _profile;
     final token = session._device;
     bool current() => !disposed && _ownsProfile && _profile == owner && token == session._device;
     final request = _profileQueue.then<void>((_) async {
       if (!current()) throw StateError('Account changed');
-      final data = await session._post('profile', {
-        'wave': bestWave,
-        'seconds': seconds,
-        if (newName != null) 'nickname': newName,
-        if (newName == null && _nickname != null) 'legacyNickname': _nickname!,
+      // The server accepts this local balance only on the very first sync.
+      refreshEnergy(notify: false);
+      final elapsed = DateTime.now().millisecondsSinceEpoch - _energyUpdatedAt;
+      final data = await session._post(start ? 'battle-start' : 'profile', {
+        'legacyEnergy': energy,
+        'legacyElapsedSeconds': (elapsed ~/ 1000).clamp(0, energyRecovery.inSeconds - 1),
+        if (!start) ...{
+          'wave': bestWave,
+          'seconds': seconds,
+          if (newName != null) 'nickname': newName,
+          if (newName == null && _nickname != null) 'legacyNickname': _nickname!,
+        },
       });
       if (!current()) throw StateError('Account changed');
       final remoteName = data['nickname'] as String?;
-      final wave = data['wave'] as int;
-      final time = data['seconds'] as int;
+      final balance = data['energy'] as int;
+      final elapsedSeconds = data['energyElapsedSeconds'] as int;
+      final energyChanged = balance != energy;
+      energy = balance;
+      _energyUpdatedAt = DateTime.now().millisecondsSinceEpoch - elapsedSeconds * 1000;
+      prefs?.setInt('${owner}energy', energy);
+      prefs?.setInt('${owner}energyUpdatedAt', _energyUpdatedAt);
       final renamed = _nickname != remoteName;
       if (renamed) {
         _nickname = remoteName;
@@ -149,8 +163,9 @@ class GameData extends ChangeNotifier {
           prefs?.setString('${owner}nickname', remoteName);
         }
       }
-      final improved = _keepBest(wave, time);
-      if (renamed || improved) notifyListeners();
+      final improved = !start && _keepBest(data['wave'] as int, data['seconds'] as int);
+      if (renamed || improved || energyChanged || start) notifyListeners();
+      if (start && data['started'] != true) throw _noEnergy;
     });
     // A failed upload keeps its local record for the next sync. Interactive
     // callers await the original request and can report errors or retry.
@@ -270,14 +285,24 @@ class GameData extends ChangeNotifier {
     if (notify) notifyListeners();
   }
 
-  bool useEnergy() {
+  String get _noEnergy => t('행동력이 부족합니다. 10분마다 1개가 회복됩니다.',
+      'Not enough energy. One recovers every 10 minutes.');
+
+  Future<void> useEnergy() async {
+    if (_ownsProfile) {
+      await _accountRequest(start: true);
+      return;
+    }
+    if (session.linked || _profile != 'ld.guest.') {
+      throw t('계정이 변경됐어요. 메인에서 다시 시작해 주세요.',
+          'Account changed. Start again from the lobby.');
+    }
     refreshEnergy(notify: false);
-    if (energy <= 0) return false;
+    if (energy <= 0) throw _noEnergy;
     energy--;
     prefs?.setInt('${_profile}energy', energy);
     prefs?.setInt('${_profile}energyUpdatedAt', _energyUpdatedAt);
     notifyListeners();
-    return true;
   }
 
   void setting(String key, bool value) {
@@ -297,7 +322,9 @@ class GameData extends ChangeNotifier {
   }
 
   void setForeground(bool active) {
-    if (!disposed) audio.setForeground(active);
+    if (disposed) return;
+    audio.setForeground(active);
+    if (active && _ownsProfile && _battleOwner == null) unawaited(syncProfile());
   }
 
   void tap({bool merge = false, bool celebrate = false}) {
