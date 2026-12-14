@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:web/web.dart' as web;
 
+import 'music.dart';
+
 @JS('navigator.audioSession')
 external _AudioSession? get _audioSession;
 
@@ -14,7 +16,13 @@ extension type _AudioSession(JSObject _) implements JSObject {
 
 class GameAudio {
   static const _gestures = ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'];
-  static const _names = ['merge', 'chime', 'celebrate', 'sky'];
+  MusicTrack _track = MusicTrack.village;
+  MusicTrack? _playing;
+  web.GainNode? _musicGain;
+  Set<String> get _names => {
+    'merge.wav', 'chime.wav', 'celebrate.wav', MusicTrack.village.file,
+    _track.file, if (_enabled && _track.next != null) _track.next!.file,
+  };
   final _buffers = <String, web.AudioBuffer>{};
   final _loading = <String>{};
   final _effects = <String, web.AudioBufferSourceNode>{};
@@ -48,14 +56,15 @@ class GameAudio {
 
   Future<void> _load(web.AudioContext context, String name) async {
     try {
-      final data = await rootBundle.load('assets/audio/$name.wav');
+      final data = await rootBundle.load('assets/audio/$name');
       if (_disposed) return;
       // decodeAudioData takes ownership of the buffer. Keep bundle data intact.
       final bytes = Uint8List.fromList(Uint8List.sublistView(data));
       final buffer = await context.decodeAudioData(bytes.buffer.toJS).toDart;
       if (_disposed) return;
+      if (!_names.contains(name)) return;
       _buffers[name] = buffer;
-      if (name == 'sky') _syncMusic();
+      if (name == _track.file) _syncMusic();
     } catch (e) {
       debugPrint('Audio load $name: $e');
     } finally {
@@ -65,7 +74,8 @@ class GameAudio {
 
   void _activate() {
     if (_disposed) return;
-    if (_context == null || _buffers.length + _loading.length < _names.length) {
+    if (_context == null || !_buffers.containsKey(_track.file) ||
+        _names.any((name) => !_buffers.containsKey(name) && !_loading.contains(name))) {
       _prepare();
     }
     final context = _context;
@@ -93,7 +103,13 @@ class GameAudio {
   web.AudioBufferSourceNode _start(web.AudioBuffer buffer, {bool loop = false}) {
     final context = _context!;
     final volume = context.createGain();
-    volume.gain.value = loop ? .46 : .55;
+    if (loop) {
+      _musicGain = volume;
+      volume.gain.setValueAtTime(0, context.currentTime);
+      volume.gain.linearRampToValueAtTime(.46, context.currentTime + .4);
+    } else {
+      volume.gain.value = .55;
+    }
     volume.connect(context.destination);
     final source = context.createBufferSource();
     source.buffer = buffer;
@@ -103,8 +119,18 @@ class GameAudio {
     return source;
   }
 
+  void setTrack(MusicTrack track) {
+    if (_disposed || _track == track) return;
+    _track = track;
+    final keep = _names;
+    _buffers.removeWhere((name, _) => !keep.contains(name));
+    if (_enabled) _prepare();
+    _syncMusic();
+  }
+
   void setMusic(bool enabled) {
     _enabled = enabled;
+    if (enabled) _prepare();
     final context = _context;
     if (enabled && _activated && context != null && context.state != 'running') {
       unawaited(_resume(context));
@@ -126,17 +152,30 @@ class GameAudio {
       _music?.stop();
       _setSession('auto');
       _music = null;
+      _playing = null;
+      _musicGain = null;
       return;
     }
-    final buffer = _buffers['sky'];
-    if (_activated && buffer != null && _music == null) {
+    final buffer = _buffers[_track.file];
+    if (!_activated || buffer == null || _playing == _track) return;
+    final old = _music;
+    if (old != null) {
+      final now = _context!.currentTime;
+      final gain = _musicGain!.gain;
+      final level = gain.value;
+      gain.cancelScheduledValues(now);
+      gain.setValueAtTime(level, now);
+      gain.linearRampToValueAtTime(0, now + .4);
+      old.stop(now + .4);
+    } else {
       _setSession('playback');
-      _music = _start(buffer, loop: true);
     }
+    _music = _start(buffer, loop: true);
+    _playing = _track;
   }
 
   void play(String name) {
-    final buffer = _buffers[name];
+    final buffer = _buffers['$name.wav'];
     if (buffer == null || _disposed) return;
     _effects.remove(name)?.stop();
     _effects[name] = _start(buffer);

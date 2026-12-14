@@ -3,7 +3,12 @@ import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
+import 'music.dart';
+
 class GameAudio {
+  MusicTrack _track = MusicTrack.village;
+  MusicTrack? _loaded;
+  Future<void> _changes = Future<void>.value();
   final _music = AudioPlayer();
   final _effects = {
     for (final name in ['merge', 'chime', 'celebrate']) name: AudioPlayer(),
@@ -26,20 +31,41 @@ class GameAudio {
     }
   }
 
+  void setTrack(MusicTrack track) {
+    if (_track == track) return;
+    _track = track;
+    _queueMusic();
+  }
+
   void setMusic(bool enabled) {
     _enabled = enabled;
-    unawaited(_syncMusic());
+    _queueMusic();
+  }
+
+  void _queueMusic() {
+    _changes = _changes.then((_) => _syncMusic());
   }
 
   Future<void> _syncMusic() async {
+    if (_disposed) return;
     try {
       if (!_enabled) {
-        await _music.pause();
-      } else if (_music.state != PlayerState.playing) {
+        if (_music.state == PlayerState.playing) await _music.pause();
+        return;
+      }
+      final track = _track;
+      if (track != _loaded) {
+        if (_loaded != null) await _music.stop();
+        _loaded = null;
+        if (_disposed) return;
         await _music.setReleaseMode(ReleaseMode.loop);
-        if (_enabled && !_disposed) {
-          await _music.play(AssetSource('audio/sky.wav'), volume: .46);
-        }
+        await _music.setVolume(.46);
+        await _music.setSource(AssetSource('audio/${track.file}'));
+        _loaded = track;
+      }
+      if (_enabled && !_disposed && track == _track &&
+          _music.state != PlayerState.playing) {
+        await _music.resume();
       }
     } catch (e) {
       debugPrint('Music: $e');

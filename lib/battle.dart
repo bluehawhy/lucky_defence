@@ -11,6 +11,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   GameData get game => widget.game;
   String t(String ko,String en) => game.t(ko,en);
   final strip = ScrollController();
+  final musicOwner = Object();
   final bolts = <Bolt>[];
   final fadingEnemies = <FadingEnemy>[];
   late final AnimationController fadeMotion;
@@ -48,6 +49,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     fadeMotion = AnimationController(vsync:this,duration: const Duration(milliseconds:1400))..repeat();
     hero = heroes[random.nextInt(heroes.length)];
     coins += hero.startGold;
+    game.battleMusic(musicOwner, wave);
     timer = Timer.periodic(tickDuration, (_) => tick());
   }
 
@@ -62,6 +64,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     timer?.cancel();
+    game.leaveBattle(musicOwner);
     tipTimer?.cancel();
     celebrationTimer?.cancel();
     strip.dispose();
@@ -196,6 +199,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
           game.saveBattle(wave, elapsed, coins);
         } else {
           wave++;
+          game.battleMusic(musicOwner, wave);
           spawned = 0;
           spawnTicks = 0;
           coins += 25;

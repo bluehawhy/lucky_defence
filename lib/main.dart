@@ -12,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'audio_native.dart' if (dart.library.js_interop) 'audio_web.dart';
 import 'combat.dart';
+import 'music.dart';
 
 part 'units.dart';
 part 'pixel.dart';
@@ -52,6 +53,20 @@ class GameData extends ChangeNotifier {
 
   SharedPreferences? prefs;
   final audio = GameAudio();
+  Object? _battleOwner;
+
+  void battleMusic(Object owner, int wave) {
+    _battleOwner = owner;
+    audio.setTrack(MusicTrack.forWave(wave));
+  }
+
+  void leaveBattle(Object owner) {
+    // A retry mounts the new route before disposing the previous one.
+    if (_battleOwner != owner || disposed) return;
+    _battleOwner = null;
+    audio.setTrack(MusicTrack.village);
+  }
+
   Timer? _energyTimer;
   bool music = true, sound = true, vibration = true, high = true, english = false;
   bool _foreground = true, disposed = false;
