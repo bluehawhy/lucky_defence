@@ -6,6 +6,7 @@ import os
 import secrets
 import smtplib
 import ssl
+import unicodedata
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -46,7 +47,8 @@ async def protect(request: Request, call_next):
         raise
     if response.status_code >= 400:
         route = request.scope["path"]
-        if route not in {"/auth/email-link", "/auth/verify", "/auth/status", "/auth/logout"}:
+        if route not in {"/auth/email-link", "/auth/verify", "/auth/status", "/auth/logout",
+                         "/auth/profile", "/auth/rankings"}:
             route = "other"
         logger.warning("API request failed: %s %s status=%d", request.method,
                        route, response.status_code)
@@ -193,3 +195,77 @@ def logout(authorization: str = Header(default="")):
     with db() as conn:
         conn.execute("DELETE FROM ld_sessions WHERE device_hash=%s", (key,))
     return {"ok": True}
+
+
+def verified_account(conn, authorization):
+    row = conn.execute("""
+        SELECT account_id FROM ld_sessions
+        WHERE device_hash=%s AND account_id IS NOT NULL
+          AND expires_at>now() AND attempts<5
+        FOR SHARE
+    """, (device_key(authorization),)).fetchone()
+    if not row:
+        raise HTTPException(401)
+    return row[0]
+
+
+class ProfileUpdate(BaseModel):
+    wave: int = Field(default=0, strict=True, ge=0, le=50)
+    seconds: int = Field(default=0, strict=True, ge=0, le=86400)
+    nickname: str | None = Field(default=None, max_length=100)
+    legacyNickname: str | None = Field(default=None, max_length=100)
+
+
+def public_name(value):
+    if value is None:
+        return None
+    name = unicodedata.normalize("NFC", value.strip())
+    if not 1 <= len(name) <= 12 or "@" in name or not name.isprintable():
+        return None
+    return name
+
+
+@app.post("/auth/profile")
+def profile(body: ProfileUpdate, authorization: str = Header(default="")):
+    with db() as conn:
+        account = verified_account(conn, authorization)
+        name = public_name(body.nickname)
+        if body.nickname is not None and name is None:
+            raise HTTPException(422, "invalid_nickname")
+        if not body.wave and body.seconds:
+            raise HTTPException(422, "invalid_record")
+        # Keep wave and time as a pair, even if two devices submit at once.
+        # Only an explicit edit can replace an existing server nickname.
+        row = conn.execute("""
+            INSERT INTO ld_player_profiles AS p (account_id, nickname, best_wave, best_seconds)
+            VALUES (%s, %s, %s, %s)
+            ON CONFLICT (account_id) DO UPDATE SET
+                nickname = COALESCE(%s::text, p.nickname, EXCLUDED.nickname),
+                best_wave = GREATEST(p.best_wave, EXCLUDED.best_wave),
+                best_seconds = CASE
+                    WHEN EXCLUDED.best_wave > p.best_wave THEN EXCLUDED.best_seconds
+                    WHEN EXCLUDED.best_wave = p.best_wave THEN GREATEST(p.best_seconds, EXCLUDED.best_seconds)
+                    ELSE p.best_seconds END
+            RETURNING nickname, best_wave, best_seconds
+        """, (account, name or public_name(body.legacyNickname), body.wave, body.seconds, name)).fetchone()
+    return {"nickname": row[0], "wave": row[1], "seconds": row[2]}
+
+
+@app.post("/auth/rankings")
+def rankings(authorization: str = Header(default="")):
+    with db() as conn:
+        account = verified_account(conn, authorization)
+        rows = conn.execute("""
+            WITH ranked AS (
+                SELECT account_id, nickname, best_wave, best_seconds,
+                       rank() OVER (ORDER BY best_wave DESC, best_seconds DESC) AS place,
+                       row_number() OVER (ORDER BY best_wave DESC, best_seconds DESC, account_id) AS num
+                FROM ld_player_profiles WHERE best_wave > 0
+            )
+            SELECT account_id, nickname, best_wave, best_seconds, place FROM ranked
+            WHERE num <= 100 OR account_id = %s ORDER BY num
+        """, (account,)).fetchall()
+    entries = [{"playerId": user, "nickname": name, "wave": wave, "seconds": seconds, "rank": place}
+               for user, name, wave, seconds, place in rows]
+    mine = next((entry for entry in entries if entry["playerId"] == account), None)
+    return {"entries": entries[:100], "me": mine}

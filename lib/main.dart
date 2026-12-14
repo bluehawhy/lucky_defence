@@ -19,6 +19,7 @@ part 'units.dart';
 part 'pixel.dart';
 part 'screens.dart';
 part 'login.dart';
+part 'rankings.dart';
 part 'battle.dart';
 part 'field.dart';
 
@@ -118,22 +119,52 @@ class GameData extends ChangeNotifier {
   String? _nickname;
   String get nickname => _nickname ?? t('수호대장', 'Captain');
 
-  Future<bool> saveNickname(String value) async {
-    final name = value.trim();
-    final profile = _profile;
-    final storage = prefs;
-    if (!session.linked || profile != 'ld.${session.id}.' ||
-        name.isEmpty || storage == null || disposed) return false;
-    try {
-      if (!await session.check() || disposed || profile != _profile) return false;
-      final saved = await storage.setString('${profile}nickname', name);
-      if (!saved || disposed || profile != _profile) return false;
-      _nickname = name;
-      notifyListeners();
-      return true;
-    } catch (_) {
-      return false;
-    }
+  bool get _ownsProfile => session.linked && _profile == 'ld.${session.id}.';
+
+  // Keep background score uploads and explicit edits in order on this device.
+  Future<void> _profileQueue = Future<void>.value();
+
+  Future<void> syncProfile({String? newName}) {
+    final owner = _profile;
+    final token = session._device;
+    bool current() => !disposed && _ownsProfile && _profile == owner && token == session._device;
+    final request = _profileQueue.then<void>((_) async {
+      if (!current()) throw StateError('Account changed');
+      final data = await session._post('profile', {
+        'wave': bestWave,
+        'seconds': seconds,
+        if (newName != null) 'nickname': newName,
+        if (newName == null && _nickname != null) 'legacyNickname': _nickname!,
+      });
+      if (!current()) throw StateError('Account changed');
+      final remoteName = data['nickname'] as String?;
+      final wave = data['wave'] as int;
+      final time = data['seconds'] as int;
+      final renamed = _nickname != remoteName;
+      if (renamed) {
+        _nickname = remoteName;
+        if (remoteName == null) {
+          prefs?.remove('${owner}nickname');
+        } else {
+          prefs?.setString('${owner}nickname', remoteName);
+        }
+      }
+      final improved = _keepBest(wave, time);
+      if (renamed || improved) notifyListeners();
+    });
+    // A failed upload keeps its local record for the next sync. Interactive
+    // callers await the original request and can report errors or retry.
+    _profileQueue = request.catchError((Object _) {});
+    return request;
+  }
+
+  bool _keepBest(int wave, int time) {
+    if (wave < bestWave || (wave == bestWave && time <= seconds)) return false;
+    bestWave = wave;
+    seconds = time;
+    prefs?.setInt('${_profile}wave', bestWave);
+    prefs?.setInt('${_profile}seconds', seconds);
+    return true;
   }
 
   void _applyProfile() {
@@ -162,6 +193,7 @@ class GameData extends ChangeNotifier {
     }
     _loadProgress((key) => p?.getInt('$next$key') ??
         (id != null && p?.getInt('ld.owner') == id ? p?.getInt(key) : null));
+    if (_ownsProfile) unawaited(syncProfile());
   }
 
   void _loadProgress(int? Function(String) read) {
@@ -195,12 +227,7 @@ class GameData extends ChangeNotifier {
   void saveBattle(int wave, double time, int coins) {
     gold = coins;
     prefs?.setInt('${_profile}lastGold',coins);
-    if (wave > bestWave || (wave == bestWave && time.toInt() > seconds)) {
-      bestWave = wave;
-      seconds = time.toInt();
-      prefs?.setInt('${_profile}wave', bestWave);
-      prefs?.setInt('${_profile}seconds', seconds);
-    }
+    if (_keepBest(wave, time.toInt()) && _ownsProfile) unawaited(syncProfile());
     notifyListeners();
   }
 

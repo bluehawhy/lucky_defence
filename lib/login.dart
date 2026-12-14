@@ -13,7 +13,8 @@ class _EmailSession {
   bool get pending => _device != null && !linked;
   String t(String ko, String en) => game.t(ko, en);
 
-  Future<Map<String, dynamic>> _post(String path, [String? address]) async {
+  Future<Map<String, dynamic>> _post(String path,
+      [Map<String, Object> body = const {}]) async {
     final root = api.replaceFirst(RegExp(r'/+$'), '');
     final token = _device;
     final response = await http.post(Uri.parse('$root/auth/$path'),
@@ -21,8 +22,8 @@ class _EmailSession {
         'Content-Type': 'application/json',
         if (token != null) 'Authorization': 'Bearer $token',
       },
-      body: jsonEncode({if (address != null) 'email': address}),
-    ).timeout(Duration(seconds: path == 'status' ? 7 : 20));
+      body: jsonEncode(body),
+    ).timeout(Duration(seconds: path == 'email-link' ? 20 : 7));
     if (token != _device) throw t('인증 상태가 변경됐어요.', 'Session changed.');
     if (response.statusCode == 401) {
       await _clear();
@@ -32,6 +33,9 @@ class _EmailSession {
       throw t('요청이 많아요. 잠시 후 다시 보내 주세요.', 'Please wait before requesting another link.');
     }
     if (response.statusCode == 422) {
+      if (path == 'profile') {
+        throw t('닉네임과 전투 기록을 확인해 주세요.', 'Check your nickname and record.');
+      }
       throw t('이메일 주소를 확인해 주세요.', 'Check your email address.');
     }
     if (response.statusCode != 200) {
@@ -56,7 +60,7 @@ class _EmailSession {
 
   Future<void> send(String address) async {
     if (_device != null) return;
-    final data = await _post('email-link', address.trim());
+    final data = await _post('email-link', {'email': address.trim()});
     final token = data['device'] as String;
     await storage.write(key: key, value: jsonEncode({'device': token}));
     _device = token;
