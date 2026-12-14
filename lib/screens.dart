@@ -94,7 +94,7 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
         begin: Alignment.topCenter, end: Alignment.bottomCenter, stops: [.76,1],
         colors: [Colors.transparent, bg]))),
     ] else const Center(child: CircularProgressIndicator(color: amber)),
-    Positioned(left: w*.09, right: w*.09, bottom: h*.042, child: failed
+    if (!ready) Positioned(left: w*.09, right: w*.09, bottom: h*.042, child: failed
       ? SizedBox(height: 56, child: button('다시 불러오기', () {
           setState(() { failed = false; progress = 0; });
           load();
@@ -152,7 +152,7 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
       ]));
   }
 
-  Widget lobby(double w, double h) => Column(children: [
+  Widget lobby(double w, double h, VoidCallback account) => Column(children: [
     Expanded(child: Stack(fit: StackFit.expand, children: [
       tile(game.atlas,const Rect.fromLTRB(313,6,431,52),fit:BoxFit.cover),
       Positioned(bottom:0,left:0,right:0,height:w*.88,
@@ -167,7 +167,7 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
           child:tile(game.atlas,const Rect.fromLTRB(67,20,454,239),fit:BoxFit.contain))))),
       Positioned(top: w*.014,left: w*.02,right: w*.02,height: w*.15,
         child: Row(children: [
-          Expanded(flex: 5,child: frame(Row(children: [
+          Expanded(flex: 5,child: press(t('계정','Account'),account,frame(Row(children: [
             tile(game.atlas,const Rect.fromLTRB(530,12,610,90),side:w*.105),
             const SizedBox(width: 5),
             Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -175,7 +175,7 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
               Flexible(child: label('${t('경험치','EXP')} ${game.levelProgress} / ${game.levelProgressMax}',w*.028,amber)),
               SizedBox(height:w*.017,width:double.infinity,child:meter(game.levelProgressRatio,cyan)),
             ])),
-          ]),pad:7)),
+          ]),pad:7))),
           SizedBox(width:w*.03),
           Expanded(flex: 4, child: Tooltip(message: t('행동력은 10분마다 1개 회복됩니다. 전투 시작마다 1개를 사용합니다.',
               'One energy recovers every 10 minutes. Starting a battle uses one.'),
@@ -217,7 +217,8 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
         game.syncMusic();
       }
     },
-    child: ListenableBuilder(listenable: game,builder: (_,__) => Portrait(ready ? lobby : welcome)));
+    child: ListenableBuilder(listenable: game,builder: (_,__) => ready
+        ? _LoginGate(game, welcome, lobby) : Portrait(welcome)));
 }
 
 class SettingsPage extends StatelessWidget {

@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -12,6 +16,7 @@ import 'combat.dart';
 part 'units.dart';
 part 'pixel.dart';
 part 'screens.dart';
+part 'login.dart';
 part 'battle.dart';
 part 'field.dart';
 
@@ -86,15 +91,28 @@ class GameData extends ChangeNotifier {
       vibration = p.getBool('vibration') ?? true;
       high = p.getBool('high') ?? true;
       english = p.getBool('english') ?? false;
-      gold = p.getInt('lastGold') ?? 120;
-      bestWave = p.getInt('wave') ?? 0;
-      seconds = p.getInt('seconds') ?? 0;
-      experience = p.getInt('experience') ?? bestWave;
-      energy = p.getInt('energy') ?? maxEnergy;
-      _energyUpdatedAt = p.getInt('energyUpdatedAt') ?? DateTime.now().millisecondsSinceEpoch;
-      refreshEnergy(notify: false);
-      _energyTimer = Timer.periodic(const Duration(minutes: 1), (_) => refreshEnergy());
     } catch (e) { debugPrint('Preferences: $e'); }
+  }
+
+  String _profile = '';
+  Future<void> selectProfile(int id) async {
+    final p = await SharedPreferences.getInstance();
+    prefs = p;
+    _energyTimer?.cancel();
+    _profile = 'ld.$id.';
+    // Keep existing local progress for the first account on this device.
+    if (!p.containsKey('ld.owner')) await p.setInt('ld.owner', id);
+    int? read(String key) => p.getInt('$_profile$key') ??
+        (p.getInt('ld.owner') == id ? p.getInt(key) : null);
+    gold = read('lastGold') ?? 120;
+    bestWave = read('wave') ?? 0;
+    seconds = read('seconds') ?? 0;
+    experience = read('experience') ?? bestWave;
+    energy = read('energy') ?? maxEnergy;
+    _energyUpdatedAt = read('energyUpdatedAt') ?? DateTime.now().millisecondsSinceEpoch;
+    if (disposed) return;
+    refreshEnergy(notify: false);
+    _energyTimer = Timer.periodic(const Duration(minutes: 1), (_) => refreshEnergy());
   }
 
   Future<ui.Image> load(String path) async {
@@ -112,12 +130,12 @@ class GameData extends ChangeNotifier {
 
   void saveBattle(int wave, double time, int coins) {
     gold = coins;
-    prefs?.setInt('lastGold',coins);
+    prefs?.setInt('${_profile}lastGold',coins);
     if (wave > bestWave || (wave == bestWave && time.toInt() > seconds)) {
       bestWave = wave;
       seconds = time.toInt();
-      prefs?.setInt('wave', bestWave);
-      prefs?.setInt('seconds', seconds);
+      prefs?.setInt('${_profile}wave', bestWave);
+      prefs?.setInt('${_profile}seconds', seconds);
     }
     notifyListeners();
   }
@@ -138,7 +156,7 @@ class GameData extends ChangeNotifier {
 
   void completeWave(int wave) {
     experience += wave;
-    prefs?.setInt('experience', experience);
+    prefs?.setInt('${_profile}experience', experience);
     notifyListeners();
   }
 
@@ -146,7 +164,7 @@ class GameData extends ChangeNotifier {
     final now = DateTime.now().millisecondsSinceEpoch;
     if (energy >= maxEnergy) {
       _energyUpdatedAt = now;
-      prefs?.setInt('energyUpdatedAt', _energyUpdatedAt);
+      prefs?.setInt('${_profile}energyUpdatedAt', _energyUpdatedAt);
       return;
     }
     final elapsed = now - _energyUpdatedAt;
@@ -156,8 +174,8 @@ class GameData extends ChangeNotifier {
     _energyUpdatedAt = energy == maxEnergy
         ? now
         : _energyUpdatedAt + recovered * energyRecovery.inMilliseconds;
-    prefs?.setInt('energy', energy);
-    prefs?.setInt('energyUpdatedAt', _energyUpdatedAt);
+    prefs?.setInt('${_profile}energy', energy);
+    prefs?.setInt('${_profile}energyUpdatedAt', _energyUpdatedAt);
     if (notify) notifyListeners();
   }
 
@@ -165,8 +183,8 @@ class GameData extends ChangeNotifier {
     refreshEnergy(notify: false);
     if (energy <= 0) return false;
     energy--;
-    prefs?.setInt('energy', energy);
-    prefs?.setInt('energyUpdatedAt', _energyUpdatedAt);
+    prefs?.setInt('${_profile}energy', energy);
+    prefs?.setInt('${_profile}energyUpdatedAt', _energyUpdatedAt);
     notifyListeners();
     return true;
   }

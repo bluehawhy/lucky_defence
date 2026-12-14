@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>운명 방어대 · 로그인</title>
+<style>
+body{background:#100e29;color:#ffedce;font:17px/1.6 system-ui;margin:12vh auto;padding:16px;max-width:380px;text-align:center}
+main{padding:24px;background:#251d38;border:2px solid #ffce69;box-shadow:0 0 0 5px #493453}
+h1{color:#ffce69;font-size:26px}input,button{width:100%;box-sizing:border-box;font:bold 20px system-ui;text-align:center;padding:12px;margin:6px 0;border:0}
+input{letter-spacing:.4em}button{background:#ffce69;color:#251d38;cursor:pointer}small{color:#d6bfdb}
+</style>
+<main>
+<h1>✦ 운명 방어대 ✦</h1>
+<form>
+<label>로그인을 요청한 게임 화면의<br>숫자 4자리를 입력하세요.
+<input inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required autocomplete="off"></label>
+<button>게임 로그인 승인</button>
+<small>직접 요청한 게임 기기에만 로그인됩니다.<br>다른 사람이 알려 준 숫자는 입력하지 마세요.</small>
+</form>
+<p role="status"></p>
+</main>
+<script nonce="NONCE">
+const token=new URLSearchParams(location.hash.slice(1)).get('token');
+history.replaceState(null,'',location.pathname);
+const form=document.querySelector('form'), msg=document.querySelector('p'), btn=document.querySelector('button');
+function finish(text){form.hidden=true;msg.textContent=text}
+const expired='링크가 유효하지 않습니다. 게임에서 새 링크를 요청하세요.';
+if(!token)finish(expired);
+form.onsubmit=async e=>{
+  e.preventDefault();
+  btn.disabled=true;
+  try{
+    const r=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({token,code:document.querySelector('input').value})});
+    if(r.ok)finish('인증을 마쳤습니다. 게임으로 돌아가세요.');
+    else if([410,422].includes(r.status))finish(expired);
+    else if(r.status===400)msg.textContent='숫자를 확인하세요. 5회 틀리면 링크가 만료됩니다.';
+    else throw Error();
+  }catch{msg.textContent='연결을 확인하고 다시 시도하세요.'}
+  finally{btn.disabled=false}
+};
+</script>
+</html>

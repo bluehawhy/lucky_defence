@@ -4,7 +4,7 @@ Flutter로 만든 세로형 픽셀 디펜스 게임입니다. [화면 시안](de
 
 ## 화면과 조작
 
-- 웰컴에서 일러스트, 스프라이트, 전장을 불러오면 메인 마을로 이동합니다.
+- 웰컴에서 이메일 링크를 요청하고 메일에서 게임에 표시된 숫자 4자리를 입력합니다. 인증된 기기는 30일 동안 자동 로그인됩니다. 메인 왼쪽 위 프로필에서 로그아웃합니다.
 - 메인에서 유닛 도감, 소환 안내, 설정, 생존 전투를 열 수 있습니다. 골드는 최근 전투의 잔액입니다. 새 전투는 120골드에 영웅의 시작 보너스를 더해 시작합니다.
 - 12시에는 영웅 22명 중 한 명이 고정됩니다. 영웅을 눌러 설명을 볼 수 있습니다.
 - 20골드로 8개 등급 중 하나를 뽑고, 그 등급의 4종 중 한 기를 소환합니다. 아군 캐릭터 10종을 등급과 조합한 32가지 공격이 있습니다. 최대 30기를 배치하며, 안뜰에서 드래그하거나 선택해 사거리를 볼 수 있습니다.
@@ -26,3 +26,13 @@ flutter run
 시안의 일러스트와 버튼을 아틀라스에서 잘라 그립니다. [캐릭터 도감](design/samples/characters/README.md)의 영웅 22종과 소환 유닛 10종은 각각 고유한 [투명 WebP 이미지](assets/sprites/characters)를 사용합니다. 적은 기존 대표 스프라이트를 공유합니다. 일부 영웅 효과는 설명만 존재합니다.
 
 [Do Hyeon](https://github.com/google/fonts/tree/main/ofl/dohyeon) 글꼴은 [SIL Open Font License 1.1](assets/fonts/OFL.txt)을 따릅니다.
+
+## 인증 서버
+
+1. 프로젝트 PostgreSQL에 [로그인 테이블](db/001_login.sql)을 적용합니다.
+2. 서버에 DATABASE_URL(플랫폼 제공), SMTP_PASSWORD(Resend 전송 키, Secret), SMTP_FROM(인증된 발신 주소)을 설정합니다. 메일 링크와 앱은 PUBLIC_API_URL을 기준으로 하며 기본값은 https://api.bluewaikiki.top/lucky_defence 입니다.
+3. 루트 컨텍스트에서 api/Dockerfile을 빌드하고 8000 포트로 연결합니다. 프록시가 /lucky_defence 접두사를 제거해야 합니다. 웹은 HTTPS에서 실행합니다.
+
+POST /auth/email-link로 기기 토큰과 확인 숫자를 발급합니다. 링크의 fragment는 GET /auth/verify 요청에 전송되지 않습니다. 확인 페이지가 POST /auth/verify로 링크와 숫자를 함께 제출하면 요청 기기 세션이 활성화됩니다. 링크는 15분간 일회용이며 5회 실패하면 만료됩니다. 같은 이메일은 60초 간격으로 시간당 5회까지 요청할 수 있습니다.
+
+앱은 기기 토큰을 flutter_secure_storage에 보관하고 Bearer 방식으로 POST /auth/status와 POST /auth/logout을 호출합니다. 서버는 토큰 해시만 보관합니다. 인증 대기 중에는 앱이 활성화된 동안 5초마다 상태를 확인합니다. 웹 저장소는 동일 출처 앱끼리 공유되므로 같은 도메인에 신뢰할 수 있는 앱만 게시합니다.
