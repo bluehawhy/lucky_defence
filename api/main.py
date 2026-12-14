@@ -1,5 +1,6 @@
 import base64
 import hashlib
+import logging
 from html import escape
 import os
 import secrets
@@ -14,6 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, EmailStr, Field
 
+logger = logging.getLogger("uvicorn.error")
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(CORSMiddleware,
     allow_origins=["https://app.bluewaikiki.top"],
@@ -30,7 +32,24 @@ base = os.getenv("PUBLIC_API_URL", "https://api.bluewaikiki.top/lucky_defence").
 
 @app.middleware("http")
 async def protect(request: Request, call_next):
-    response = await call_next(request)
+    # The platform proxy forwards the project prefix. Keep unprefixed routes
+    # available for the container health check and local deployments.
+    prefix = "/lucky_defence"
+    path = request.scope["path"]
+    if path == prefix or path.startswith(prefix + "/"):
+        request.scope["path"] = path[len(prefix):] or "/"
+        request.scope["raw_path"] = request.scope["path"].encode("utf-8")
+    try:
+        response = await call_next(request)
+    except Exception:
+        logger.exception("API request failed: %s", request.method)
+        raise
+    if response.status_code >= 400:
+        route = request.scope["path"]
+        if route not in {"/auth/email-link", "/auth/verify", "/auth/status", "/auth/logout"}:
+            route = "other"
+        logger.warning("API request failed: %s %s status=%d", request.method,
+                       route, response.status_code)
     response.headers["Cache-Control"] = "no-store"
     response.headers["Referrer-Policy"] = "no-referrer"
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -118,7 +137,8 @@ def request_link(body: Login, request: Request):
         """, (digest(device), email, digest(token), digest(token + code)))
     try:
         send(email, token)
-    except (OSError, ValueError):
+    except (OSError, ValueError, smtplib.SMTPException) as exc:
+        logger.error("Authentication email delivery failed: %s", type(exc).__name__)
         with db() as conn:
             conn.execute("DELETE FROM ld_sessions WHERE device_hash=%s", (digest(device),))
         raise HTTPException(503) from None

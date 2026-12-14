@@ -31,7 +31,7 @@ flutter run
 
 1. 프로젝트 PostgreSQL에 [로그인 테이블](db/001_login.sql)을 적용합니다.
 2. 서버에 DATABASE_URL(플랫폼 제공), SMTP_PASSWORD(Resend 전송 키, Secret), SMTP_FROM(인증된 발신 주소)을 설정합니다. 메일 링크와 앱은 PUBLIC_API_URL을 기준으로 하며 기본값은 https://api.bluewaikiki.top/lucky_defence 입니다.
-3. 루트 컨텍스트에서 api/Dockerfile을 빌드하고 8000 포트로 연결합니다. 프록시가 /lucky_defence 접두사를 제거해야 합니다. 웹은 HTTPS에서 실행합니다.
+3. 루트 컨텍스트에서 api/Dockerfile을 빌드하고 8000 포트로 연결합니다. API는 플랫폼 프록시가 전달하는 /lucky_defence 접두사가 있는 경로와 로컬 실행용 경로를 모두 처리합니다. 웹은 HTTPS에서 실행합니다.
 
 POST /auth/email-link로 기기 토큰과 확인 숫자를 발급합니다. 링크의 fragment는 GET /auth/verify 요청에 전송되지 않습니다. 확인 페이지가 POST /auth/verify로 링크와 숫자를 함께 제출하면 요청 기기 세션이 활성화됩니다. 링크는 15분간 일회용이며 5회 실패하면 만료됩니다. 같은 이메일은 60초 간격으로 시간당 5회까지 요청할 수 있습니다.
 
