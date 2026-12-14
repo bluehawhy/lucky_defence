@@ -34,7 +34,7 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
       final start = DateTime.now();
       await game.restore();
       if (!mounted) return;
-      if (webGuestMode) game.selectGuest();
+      final restoreSession = game.session.restore();
       setState(() => progress = .22);
       game.cast = await game.load('sprites/pixel-roster-sample.png');
       if (!mounted) return;
@@ -44,6 +44,7 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
       });
       if (!mounted) return;
       game.board = await game.load('backgrounds/pixel-battlefield.webp');
+      await restoreSession;
       await Future<void>.delayed(Duration(milliseconds: math.max(0, 1250 - DateTime.now().difference(start).inMilliseconds)));
       if (!mounted) return;
       setState(() => progress = 1);
@@ -119,8 +120,21 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
     );
   }
 
-  void showRank() {
+  bool checkingAccess = false;
+
+  Future<void> withEmail(VoidCallback action) async {
+    if (checkingAccess) return;
     game.tap();
+    checkingAccess = true;
+    try {
+      final linked = await game.session.requireLink(context);
+      if (linked && mounted && ModalRoute.of(context)?.isCurrent == true) action();
+    } finally {
+      checkingAccess = false;
+    }
+  }
+
+  void showRank() => withEmail(() {
     popup(context, t('랭크', 'Rank'), Column(mainAxisSize: MainAxisSize.min, children: [
       tile(game.atlas, const Rect.fromLTRB(557,505,599,541), side: 48),
       const SizedBox(height: 12),
@@ -128,7 +142,7 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
           textAlign: TextAlign.center),
       const SizedBox(height: 12),
     ]));
-  }
+  });
 
   void summonGuide() {
     game.tap();
@@ -182,12 +196,11 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
         ])))));
   }
 
-  void editNickname() {
-    game.tap();
+  void editNickname() => withEmail(() {
     popup(context, t('닉네임 변경', 'Change nickname'), _NicknameEditor(game));
-  }
+  });
 
-  Widget lobby(VoidCallback account) => Portrait((w, h) => Column(children: [
+  Widget lobby() => Portrait((w, h) => Column(children: [
     Expanded(child: Stack(fit: StackFit.expand, children: [
       tile(game.atlas,const Rect.fromLTRB(313,6,431,52),fit:BoxFit.cover),
       Positioned(bottom:0,left:0,right:0,height:w*.88,
@@ -203,7 +216,7 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
       Positioned(top: w*.014,left: w*.02,right: w*.02,height: w*.15,
         child: Row(children: [
           Expanded(flex: 5,child: frame(Row(children: [
-            press(t('계정','Account'),account,
+            press(t('계정','Account'),() => game.session.manage(context),
               tile(game.atlas,const Rect.fromLTRB(530,12,610,90),side:w*.105)),
             const SizedBox(width: 5),
             Expanded(child: press(t('${game.nickname} 닉네임 변경','Edit nickname: ${game.nickname}'),
@@ -251,20 +264,21 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
     ])),
   ]), footer: heroBanner());
 
-  void showGuestInfo() {
-    popup(context, t('게스트 플레이', 'Guest play'), Text(t(
-      '전투 기록과 행동력은 이 브라우저에만 저장돼요. 기존 계정 기록과는 별개예요.',
-      'Your guest progress and energy are saved in this browser, separately from your account.',
-    )));
-  }
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: game,
     builder: (_, __) {
       if (!ready) return Portrait(welcome);
-      if (webGuestMode) return lobby(showGuestInfo);
-      return _LoginGate(game, welcome, lobby);
+      if (allowGuest || game.session.linked) return lobby();
+      return Portrait((w,h) => Stack(fit: StackFit.expand, children: [
+        welcome(w,h),
+        Positioned(left: w*.055, right: w*.055, bottom: h*.045,
+          child: frame(Column(mainAxisSize: MainAxisSize.min, children: [
+            label(t('이메일 로그인', 'Email sign in'), 24, amber),
+            const SizedBox(height: 12),
+            _EmailForm(game),
+          ]), pad: 16)),
+      ]));
     },
   );
 }
@@ -299,8 +313,14 @@ class _NicknameEditorState extends State<_NicknameEditor> {
     setState(() => saving = true);
     final saved = await game.saveNickname(input.text);
     if (!mounted) return;
-    if (saved) {
-      if (ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context);
+    if (saved || !game.session.linked) {
+      if (ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.pop(context);
+        if (!saved) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(game.t('인증이 만료됐어요. 이메일을 다시 연동해 주세요.', 'Session expired. Link your email again.'))));
+        }
+      }
     } else {
       setState(() {
         saving = false;
@@ -394,7 +414,16 @@ class SettingsPage extends StatelessWidget {
             const Divider(height:1,color:steelLine),
             row(w,const Rect.fromLTRB(582,1061,625,1103),t('언어','Language'),'english',game.english,options:['한국어','English']),
             const Divider(height:1,color:steelLine),
-            row(w,const Rect.fromLTRB(581,1118,625,1156),t('그래픽 품질','Graphics'),'high',game.high,options:[t('낮음','Low'),t('높음','High')]),
+            Expanded(child: press(t('이메일 연동', 'Link email'),
+              () => game.session.manage(context), Row(children: [
+                Icon(Icons.mail_outline, size: w*.082, color: cream),
+                SizedBox(width: w*.024),
+                Expanded(child: Align(alignment: Alignment.centerLeft,
+                  child: label(t('이메일 연동', 'Email'), w*.051))),
+                SizedBox(width: w*.31, height: w*.087, child: frame(Center(
+                  child: label(game.session.linked ? t('연동 완료', 'Linked') : t('연동하기', 'Link'),
+                    w*.044, game.session.linked ? cyan : amber)), pad: 6)),
+              ]))),
           ])))),
       ])),
       Expanded(child:SizedBox(width:w,child:tile(game.atlas,const Rect.fromLTRB(518,1180,1019,1454),fit:BoxFit.fill))),

@@ -22,7 +22,7 @@ part 'login.dart';
 part 'battle.dart';
 part 'field.dart';
 
-const webGuestMode = kIsWeb &&
+const allowGuest = !kIsWeb ||
     bool.fromEnvironment('WEB_GUEST_MODE', defaultValue: true);
 const bg = Color(0xff100e29);
 const panel = Color(0xff251d38);
@@ -68,10 +68,12 @@ class GameData extends ChangeNotifier {
     if (_battleOwner != owner || disposed) return;
     _battleOwner = null;
     audio.setTrack(MusicTrack.village);
+    // Keep the whole run on the profile that spent the energy.
+    scheduleMicrotask(_applyProfile);
   }
 
   Timer? _energyTimer;
-  bool music = true, sound = true, vibration = true, high = true, english = false;
+  bool music = true, sound = true, vibration = true, english = false;
   bool disposed = false;
   int bestWave = 0, seconds = 0, gold = 120, experience = 0, energy = maxEnergy;
   int _energyUpdatedAt = 0;
@@ -106,12 +108,12 @@ class GameData extends ChangeNotifier {
       music = p.getBool('music') ?? true;
       sound = p.getBool('sound') ?? true;
       vibration = p.getBool('vibration') ?? true;
-      high = p.getBool('high') ?? true;
       english = p.getBool('english') ?? false;
     } catch (e) { debugPrint('Preferences: $e'); }
     if (!disposed) audio.setMusic(music);
   }
 
+  late final session = _EmailSession(this);
   String _profile = '';
   String? _nickname;
   String get nickname => _nickname ?? t('수호대장', 'Captain');
@@ -120,8 +122,10 @@ class GameData extends ChangeNotifier {
     final name = value.trim();
     final profile = _profile;
     final storage = prefs;
-    if (name.isEmpty || profile.isEmpty || storage == null || disposed) return false;
+    if (!session.linked || profile != 'ld.${session.id}.' ||
+        name.isEmpty || storage == null || disposed) return false;
     try {
+      if (!await session.check() || disposed || profile != _profile) return false;
       final saved = await storage.setString('${profile}nickname', name);
       if (!saved || disposed || profile != _profile) return false;
       _nickname = name;
@@ -132,19 +136,32 @@ class GameData extends ChangeNotifier {
     }
   }
 
-  void selectGuest() {
-    _profile = 'ld.guest.';
-    _loadProgress((key) => prefs?.getInt('$_profile$key'));
-  }
-
-  Future<void> selectProfile(int id) async {
-    final p = await SharedPreferences.getInstance();
-    prefs = p;
-    _profile = 'ld.$id.';
-    // Keep existing local progress for the first account on this device.
-    if (!p.containsKey('ld.owner')) await p.setInt('ld.owner', id);
-    _loadProgress((key) => p.getInt('$_profile$key') ??
-        (p.getInt('ld.owner') == id ? p.getInt(key) : null));
+  void _applyProfile() {
+    if (disposed) return;
+    if (_battleOwner != null) {
+      notifyListeners();
+      return;
+    }
+    final id = session.id;
+    final next = id == null ? 'ld.guest.' : 'ld.$id.';
+    if (_profile == next) return;
+    _profile = next;
+    final p = prefs;
+    if (id != null && p != null && !p.containsKey('ld.owner')) {
+      // The first account on this device can inherit an unclaimed guest save.
+      if (!p.containsKey('wave') && !p.containsKey('experience') &&
+          !p.getKeys().any((k) => k.startsWith(next))) {
+        for (final key in ['lastGold', 'wave', 'seconds', 'experience', 'energy', 'energyUpdatedAt']) {
+          final value = p.getInt('ld.guest.$key');
+          if (value != null) p.setInt('$next$key', value);
+        }
+        final name = p.getString('ld.guest.nickname');
+        if (name != null) p.setString('${next}nickname', name);
+      }
+      p.setInt('ld.owner', id);
+    }
+    _loadProgress((key) => p?.getInt('$next$key') ??
+        (id != null && p?.getInt('ld.owner') == id ? p?.getInt(key) : null));
   }
 
   void _loadProgress(int? Function(String) read) {
@@ -159,6 +176,7 @@ class GameData extends ChangeNotifier {
     if (disposed) return;
     refreshEnergy(notify: false);
     _energyTimer = Timer.periodic(const Duration(minutes: 1), (_) => refreshEnergy());
+    notifyListeners();
   }
 
   Future<ui.Image> load(String path) async {
@@ -245,7 +263,6 @@ class GameData extends ChangeNotifier {
         if (!sound) audio.stopEffects();
       case 'vibration': vibration = value;
       case 'english': english = value;
-      case 'high': high = value;
       default: return;
     }
     prefs?.setBool(key, value);

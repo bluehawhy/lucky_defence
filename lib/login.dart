@@ -1,80 +1,32 @@
 part of 'main.dart';
 
-class _LoginGate extends StatefulWidget {
-  const _LoginGate(this.game, this.background, this.lobby);
+class _EmailSession {
+  _EmailSession(this.game);
   final GameData game;
-  final Widget Function(double, double) background;
-  final Widget Function(VoidCallback) lobby;
-
-  @override
-  State<_LoginGate> createState() => _LoginState();
-}
-
-class _LoginState extends State<_LoginGate> with WidgetsBindingObserver {
   static const storage = FlutterSecureStorage();
   static const key = 'lucky_defence.session.v1';
   static const api = String.fromEnvironment('PUBLIC_API_URL',
       defaultValue: 'https://api.bluewaikiki.top/lucky_defence');
-  final input = TextEditingController();
-  Timer? timer;
-  String? device, account, error;
-  bool busy = false, active = true, restoring = true;
-  String t(String ko, String en) => widget.game.t(ko, en);
+  String? _device, email;
+  int? id;
+  bool get linked => id != null;
+  bool get pending => _device != null && !linked;
+  String t(String ko, String en) => game.t(ko, en);
 
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    run(restore);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    timer?.cancel();
-    input.dispose();
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    active = state == AppLifecycleState.resumed;
-    timer?.cancel();
-    if (active && device != null && account == null) run(check);
-  }
-
-  Future<void> run(Future<void> Function() action) async {
-    if (busy || !mounted) return;
-    timer?.cancel();
-    setState(() { busy = true; error = null; });
-    try {
-      await action();
-    } on String catch (message) {
-      error = message;
-    } catch (_) {
-      error = t('연결과 기기 저장 권한을 확인해 주세요.', 'Check network and storage access.');
-    } finally {
-      if (mounted) {
-        setState(() => busy = false);
-        if (active && device != null && account == null && !restoring) {
-          timer = Timer(Duration(seconds: error == null ? 5 : 15), () => run(check));
-        }
-      }
-    }
-  }
-
-  Future<Map<String, dynamic>> post(String path, [String? email]) async {
+  Future<Map<String, dynamic>> _post(String path, [String? address]) async {
     final root = api.replaceFirst(RegExp(r'/+$'), '');
+    final token = _device;
     final response = await http.post(Uri.parse('$root/auth/$path'),
       headers: {
         'Content-Type': 'application/json',
-        if (device != null) 'Authorization': 'Bearer $device',
+        if (token != null) 'Authorization': 'Bearer $token',
       },
-      body: jsonEncode({if (email != null) 'email': email}),
-    ).timeout(const Duration(seconds: 20));
+      body: jsonEncode({if (address != null) 'email': address}),
+    ).timeout(Duration(seconds: path == 'status' ? 7 : 20));
+    if (token != _device) throw t('인증 상태가 변경됐어요.', 'Session changed.');
     if (response.statusCode == 401) {
-      await clear();
-      throw t('인증이 만료됐어요. 다시 로그인해 주세요.', 'Session expired. Sign in again.');
+      await _clear();
+      throw t('인증이 만료됐어요. 다시 연동해 주세요.', 'Session expired. Link your email again.');
     }
     if (response.statusCode == 429) {
       throw t('요청이 많아요. 잠시 후 다시 보내 주세요.', 'Please wait before requesting another link.');
@@ -89,97 +41,223 @@ class _LoginState extends State<_LoginGate> with WidgetsBindingObserver {
   }
 
   Future<void> restore() async {
-    final saved = await storage.read(key: key);
-    if (saved != null) {
-      final data = jsonDecode(saved);
-      device = data['device'] as String;
+    try {
+      final saved = await storage.read(key: key);
+      if (saved != null) {
+        _device = jsonDecode(saved)['device'] as String;
+        await check();
+      }
+    } catch (_) {
+      // A network failure must not unlock features or erase a saved token.
+    } finally {
+      game._applyProfile();
     }
-    restoring = false;
-    if (device != null) await check();
   }
 
-  Future<void> send() async {
-    FocusScope.of(context).unfocus();
-    final data = await post('email-link', input.text.trim());
-    device = data['device'] as String;
-    await storage.write(key: key, value: jsonEncode({'device': device}));
+  Future<void> send(String address) async {
+    if (_device != null) return;
+    final data = await _post('email-link', address.trim());
+    final token = data['device'] as String;
+    await storage.write(key: key, value: jsonEncode({'device': token}));
+    _device = token;
   }
 
-  Future<void> check() async {
-    final data = await post('status');
-    if (!mounted || data['verified'] != true) return;
-    await widget.game.selectProfile(data['id'] as int);
-    account = data['email'] as String;
+  Future<bool> check() async {
+    if (_device == null) return false;
+    final data = await _post('status');
+    if (data['verified'] != true) {
+      if (linked) {
+        id = null;
+        email = null;
+        game._applyProfile();
+      }
+      return false;
+    }
+    final userId = data['id'] as int;
+    final address = data['email'] as String;
+    if (game.disposed) return false;
+    if (id != userId) {
+      id = userId;
+      email = address;
+      game._applyProfile();
+    }
+    return true;
   }
 
-  Future<void> clear() async {
+  Future<void> _clear() async {
+    _device = email = null;
+    id = null;
+    game._applyProfile();
     await storage.delete(key: key);
-    device = account = null;
-    if (mounted) input.clear();
   }
 
   Future<void> logout() async {
-    await post('logout');
-    await clear();
+    await _post('logout');
+    await _clear();
   }
 
-  Future<void> showAccount() async {
+  Future<bool> requireLink(BuildContext context) async {
+    if (_device != null) {
+      try {
+        if (await check()) return true;
+      } catch (_) {
+        if (linked) {
+          if (context.mounted && ModalRoute.of(context)?.isCurrent == true) {
+            await popup(context, t('이메일 연동', 'Link email'), Text(t(
+              '인증 상태를 확인할 수 없어요. 잠시 후 다시 시도해 주세요.',
+              'Unable to verify your session. Please try again.')));
+          }
+          return false;
+        }
+      }
+    }
+    if (!context.mounted || ModalRoute.of(context)?.isCurrent != true) return false;
+    final proceed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      backgroundColor: panel,
+      title: Text(t('이메일 연동', 'Link email'), style: const TextStyle(color: amber)),
+      content: Text(t('이메일을 연동해야 합니다.', 'Link your email to use this feature.')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('취소', 'Cancel'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('확인', 'OK'))),
+      ],
+    ));
+    if (proceed != true || !context.mounted) return false;
+    return link(context);
+  }
+
+  Future<bool> link(BuildContext context) async {
+    if (!linked) {
+      await popup(context, t('이메일 연동', 'Link email'), _EmailForm(game, dialog: true));
+    }
+    return linked;
+  }
+
+  Future<void> manage(BuildContext context) async {
+    game.tap();
+    if (!linked) {
+      if (await link(context) && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+          game._battleOwner == null
+              ? t('이메일 연동이 완료됐어요.', 'Email linked.')
+              : t('연동 완료! 메인으로 돌아가면 계정 기록이 적용돼요.', 'Linked! Account progress applies in the lobby.'))));
+      }
+      return;
+    }
     final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       backgroundColor: panel,
-      title: Text(t('내 계정', 'Account')),
-      content: Text(account!),
+      title: Text(t('연동된 이메일', 'Linked email')),
+      content: Text(email!),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('닫기', 'Close'))),
         TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('로그아웃', 'Sign out'))),
       ],
     ));
-    if (yes == true && mounted) {
-      await run(logout);
-      if (mounted && error != null && account != null) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error!)));
+    if (yes != true || !context.mounted) return;
+    try {
+      await logout();
+    } catch (_) {
+      if (context.mounted && linked) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+          t('로그아웃에 실패했어요. 다시 시도해 주세요.', 'Could not sign out. Try again.'))));
       }
     }
+  }
+}
+
+class _EmailForm extends StatefulWidget {
+  const _EmailForm(this.game, {this.dialog = false});
+  final GameData game;
+  final bool dialog;
+
+  @override
+  State<_EmailForm> createState() => _EmailFormState();
+}
+
+class _EmailFormState extends State<_EmailForm> with WidgetsBindingObserver {
+  _EmailSession get session => widget.game.session;
+  final input = TextEditingController();
+  Timer? timer;
+  String? error;
+  bool busy = false, active = true;
+  String t(String ko, String en) => widget.game.t(ko, en);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    if (session.pending) run(session.check);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    timer?.cancel();
+    input.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    active = state == AppLifecycleState.resumed;
+    timer?.cancel();
+    if (active && session.pending) run(session.check);
+  }
+
+  Future<void> run(Future<void> Function() action) async {
+    if (busy || !mounted) return;
+    timer?.cancel();
+    setState(() { busy = true; error = null; });
+    try {
+      await action();
+    } on String catch (message) {
+      error = message;
+    } catch (_) {
+      error = t('연결과 기기 저장 권한을 확인해 주세요.', 'Check network and storage access.');
+    }
+    if (!mounted) return;
+    setState(() => busy = false);
+    if (session.linked && widget.dialog && ModalRoute.of(context)?.isCurrent == true) {
+      Navigator.pop(context);
+    } else if (active && session.pending) {
+      timer = Timer(Duration(seconds: error == null ? 5 : 15), () => run(session.check));
+    }
+  }
+
+  void send() {
+    FocusScope.of(context).unfocus();
+    run(() => session.send(input.text));
   }
 
   @override
   Widget build(BuildContext context) {
-    if (account != null) return widget.lobby(showAccount);
-    final pending = device != null;
-    final waiting = restoring || device != null;
-    return Portrait((w,h) => Stack(fit: StackFit.expand, children: [
-      widget.background(w,h),
-      Positioned(left:w*.055, right:w*.055, bottom:h*.045,
-        child: frame(Column(mainAxisSize: MainAxisSize.min, children: [
-          label(pending ? t('✦  이메일 인증  ✦', 'Verify your email')
-              : t('이메일 로그인', 'Email sign in'), 24, amber),
-          const SizedBox(height: 12),
-          if (pending) ...[
-            const Icon(Icons.mark_email_unread_outlined, color: cyan, size: 42),
-            const SizedBox(height: 10),
-            Text(t('받은 메일에서 인증 버튼을 눌러 주세요.\n링크는 15분 동안 사용할 수 있어요.',
-                'Tap the verification button in your email within 15 minutes.'),
-                textAlign: TextAlign.center),
-            const SizedBox(height: 8),
-            Text(t('인증 후 이 화면으로 돌아오면 자동으로 로그인돼요.',
-              'Return here after verification to sign in.'),
-              textAlign: TextAlign.center, style: const TextStyle(color: cyan)),
-          ] else if (!waiting)
-            TextField(controller: input, enabled: !busy,
-              decoration: InputDecoration(hintText: 'name@example.com',
-                prefixIcon: const Icon(Icons.mail_outline), filled: true,
-                border: const OutlineInputBorder(), labelText: t('이메일', 'Email')),
-              keyboardType: TextInputType.emailAddress, autocorrect: false,
-              autofillHints: const [AutofillHints.email], onSubmitted: (_) => run(send)),
-          if (error != null) Padding(padding: const EdgeInsets.only(top: 8),
-            child: Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: red))),
-          const SizedBox(height: 10),
-          SizedBox(height: 46, width: double.infinity,
-            child: busy && !pending ? const Center(child: CircularProgressIndicator(color: amber))
-              : button(waiting ? t('인증 상태 확인', 'Check login') : t('인증 링크 받기', 'Send sign-in link'),
-                  () => run(restoring ? restore : waiting ? check : send), gold: true)),
-          if (device != null) TextButton(onPressed: busy ? null : () => run(logout),
-            child: Text(t('취소하고 다시 요청', 'Cancel and start over'))),
-        ]), pad: 16)),
-    ]));
+    final pending = session.pending;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      if (pending) ...[
+        const Icon(Icons.mark_email_unread_outlined, color: cyan, size: 42),
+        const SizedBox(height: 10),
+        Text(t('받은 메일에서 15분 안에 인증 버튼을 눌러 주세요.\n이 화면으로 돌아오면 연동이 완료돼요.',
+          'Tap the link in your email within 15 minutes, then return here to finish linking.'),
+          textAlign: TextAlign.center),
+      ] else ...[
+        Text(t('이메일을 연동하면 닉네임을 바꾸고 랭크 메뉴를 열 수 있어요.',
+          'Link your email to change your nickname and access Rank.'), textAlign: TextAlign.center),
+        const SizedBox(height: 14),
+        TextField(controller: input, enabled: !busy,
+          decoration: InputDecoration(hintText: 'name@example.com',
+            prefixIcon: const Icon(Icons.mail_outline), filled: true,
+            border: const OutlineInputBorder(), labelText: t('이메일', 'Email')),
+          keyboardType: TextInputType.emailAddress, autocorrect: false,
+          autofillHints: const [AutofillHints.email], onSubmitted: (_) => send()),
+      ],
+      if (error != null) Padding(padding: const EdgeInsets.only(top: 8),
+        child: Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: red))),
+      const SizedBox(height: 12),
+      SizedBox(height: 48, width: double.infinity,
+        child: busy ? const Center(child: CircularProgressIndicator(color: amber))
+          : button(pending ? t('인증 상태 확인', 'Check verification') : t('인증 링크 받기', 'Send link'),
+              pending ? () => run(session.check) : send, gold: true)),
+      if (pending) TextButton(onPressed: busy ? null : () => run(session.logout),
+        child: Text(t('취소하고 다시 요청', 'Cancel and start over'))),
+    ]);
   }
 }

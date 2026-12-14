@@ -62,7 +62,7 @@ class FieldPainter extends CustomPainter {
   void paint(Canvas c,Size size) {
     final w=size.width;
     final heroAt=heroSpot*w;
-    final phase=game.high ? motion.value : 1.0;
+    final phase=motion.value;
     final extent = w * (allies.length>18 ? .083 : allies.length>10 ? .096 : .115);
     if (selected>=0 && selected<allies.length) {
       final unit=allies[selected];
@@ -106,7 +106,7 @@ class FieldPainter extends CustomPainter {
       bar(c,at-Offset(0,extent*.54),extent*.56,1,
         unit.rank.color);
     }
-    if(game.high && phase<1) {
+    if(phase<1) {
       for (final bolt in bolts) {
         final p = Offset.lerp(bolt.from,bolt.to,phase)!*w;
         final tail=Offset.lerp(bolt.from,bolt.to,math.max(0.0,phase-.17))!*w;

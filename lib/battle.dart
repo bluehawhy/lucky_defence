@@ -208,7 +208,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
         }
       }
     });
-    if (game.high && active) motion.forward(from:0);
+    if (active) motion.forward(from:0);
   }
 
   void _onAllyAdded(Defender unit, {required bool merged}) {
@@ -426,7 +426,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     onPanCancel:()=>drag=-1,
     child:Stack(fit:StackFit.expand,children:[
       RepaintBoundary(child:RawImage(image:game.board,fit:BoxFit.fill,
-        filterQuality:game.high ? FilterQuality.medium : FilterQuality.none)),
+        filterQuality:FilterQuality.medium)),
       ClipRect(child:CustomPaint(painter:FieldPainter(game,hero,defenders,invaders,bolts,
         selectedDefenderIndex,selectedForCombine,motion, fadingEnemies, fadeMotion))),
       if (mergingUnit case final unit?)
