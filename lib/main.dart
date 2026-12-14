@@ -53,6 +53,8 @@ class GameData extends ChangeNotifier {
   SharedPreferences? prefs;
   final musicPlayer = AudioPlayer();
   final effects = AudioPlayer();
+  final _mergePlayer = AudioPlayer();
+  final _celebrationPlayer = AudioPlayer();
   Timer? _energyTimer;
   bool music = true, sound = true, vibration = true, high = true, english = false;
   bool started = false, disposed = false;
@@ -192,7 +194,13 @@ class GameData extends ChangeNotifier {
   void setting(String key, bool value) {
     switch (key) {
       case 'music': music = value; syncMusic();
-      case 'sound': sound = value;
+      case 'sound':
+        sound = value;
+        if (!sound) {
+          for (final player in [effects, _mergePlayer, _celebrationPlayer]) {
+            unawaited(player.stop());
+          }
+        }
       case 'vibration': vibration = value;
       case 'english': english = value;
       case 'high': high = value;
@@ -211,11 +219,23 @@ class GameData extends ChangeNotifier {
     } catch (e) { debugPrint('Music: $e'); }
   }
 
-  Future<void> tap({bool merge = false}) async {
+  void tap({bool merge = false, bool celebrate = false}) {
     if (vibration) HapticFeedback.selectionClick();
-    if (sound) {
-      try { await effects.play(AssetSource(merge ? 'audio/merge.wav' : 'audio/chime.wav'), volume: .55); }
-      catch (e) { debugPrint('SFX: $e'); }
+    if (!sound || disposed) return;
+    if (merge) {
+      unawaited(_playEffect(_mergePlayer, 'merge'));
+    } else {
+      unawaited(_playEffect(effects, 'chime'));
+    }
+    if (celebrate) unawaited(_playEffect(_celebrationPlayer, 'celebrate'));
+  }
+
+  Future<void> _playEffect(AudioPlayer player, String name) async {
+    try {
+      if (player.state == PlayerState.playing) await player.stop();
+      if (sound && !disposed) await player.play(AssetSource('audio/$name.wav'), volume: .55);
+    } catch (e) {
+      debugPrint('SFX $name: $e');
     }
   }
 
@@ -225,6 +245,8 @@ class GameData extends ChangeNotifier {
     _energyTimer?.cancel();
     for (final image in _images.values) { image.dispose(); }
     effects.dispose();
+    _mergePlayer.dispose();
+    _celebrationPlayer.dispose();
     musicPlayer.dispose();
     super.dispose();
   }

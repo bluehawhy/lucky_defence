@@ -16,6 +16,9 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   late final AnimationController fadeMotion;
   late final AnimationController motion;
   Timer? tipTimer;
+  Timer? celebrationTimer;
+  Defender? celebratedUnit;
+  Defender? mergingUnit;
   String tip = '';
   int drag = -1;
   bool modal = false;
@@ -60,6 +63,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     WidgetsBinding.instance.removeObserver(this);
     timer?.cancel();
     tipTimer?.cancel();
+    celebrationTimer?.cancel();
     strip.dispose();
     motion.dispose();
     fadeMotion.dispose();
@@ -203,6 +207,18 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     if (game.high && active) motion.forward(from:0);
   }
 
+  void _onAllyAdded(Defender unit, {required bool merged}) {
+    final celebrate = unit.rank.index >= Rank.hidden.index;
+    game.tap(merge: merged, celebrate: celebrate);
+    if (merged) mergingUnit = unit;
+    if (!celebrate) return;
+    celebratedUnit = unit;
+    celebrationTimer?.cancel();
+    celebrationTimer = Timer(const Duration(seconds: 5), () {
+      setState(() => celebratedUnit = null);
+    });
+  }
+
   void summon() {
     if (coins < 20 || defenders.length >= 30 || lost || won) {
       flash(coins < 20 ? t('골드가 부족합니다','Not enough gold') : t('최대 30기까지 배치할 수 있어요','Ally limit reached'));
@@ -212,9 +228,10 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       coins -= 20;
       final rank = Rank.roll(random);
       final entry = rank.pick(random);
-      defenders.add(Defender(entry, rank, position: _randomAllyPosition()));
+      final result = Defender(entry, rank, position: _randomAllyPosition());
+      defenders.add(result);
       selectedDefenderIndex = defenders.length - 1;
-      game.tap();
+      _onAllyAdded(result, merged: false);
       revealLast();
     });
   }
@@ -246,7 +263,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       defenders.add(result);
       selectedForCombine.clear();
       selectedDefenderIndex = defenders.length - 1;
-      game.tap(merge: true);
+      _onAllyAdded(result, merged: true);
       revealLast();
       flash(t('조합 성공  ','Merged  ') + result.type.label(game));
     });
@@ -405,7 +422,42 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
         filterQuality:game.high ? FilterQuality.medium : FilterQuality.none)),
       ClipRect(child:CustomPaint(painter:FieldPainter(game,hero,defenders,invaders,bolts,
         selectedDefenderIndex,selectedForCombine,motion, fadingEnemies, fadeMotion))),
+      if (mergingUnit case final unit?)
+        IgnorePointer(key: ObjectKey(unit), child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(begin: 0, end: 1),
+          duration: const Duration(milliseconds: 650),
+          onEnd: () => setState(() => mergingUnit = null),
+          builder: (_, progress, __) => CustomPaint(
+            painter: _MergeBurst(unit.position, unit.rank.color, progress),
+          ),
+        )),
     ])));
+
+  Widget _celebration(Defender unit, double w) {
+    final rank = rankName(game, unit.rank);
+    final name = unit.type.label(game);
+    final accent = unit.rank.color;
+    return IgnorePointer(child: Semantics(liveRegion: true, child: DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [
+          bg.withValues(alpha: 0), bg.withValues(alpha: .94),
+          bg.withValues(alpha: .94), bg.withValues(alpha: 0),
+        ], stops: const [0, .16, .84, 1]),
+      ),
+      child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.auto_awesome, size: w*.05, color: amber),
+          SizedBox(width: w*.02),
+          label(t('축하합니다!', 'Congratulations!'), w*.05, amber),
+          SizedBox(width: w*.025),
+          label('[$rank] $name', w*.05, accent),
+          SizedBox(width: w*.02),
+          Icon(Icons.auto_awesome, size: w*.05, color: amber),
+        ],
+      ))),
+    )));
+  }
 
   List<int> get _defenderListOrder {
     final indexes = List<int>.generate(defenders.length, (index) => index);
@@ -481,7 +533,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
           SizedBox(width:inner,child:hud(inner)),
           Expanded(child:Stack(fit:StackFit.expand,children:[
             RepaintBoundary(child:CustomPaint(painter:_StarField())),
-            if(height-side > w*.29)
+            if(height-side > w*.29 && celebratedUnit == null)
               Positioned(top:(height-side)*.25-w*.047,left:w*.07,right:w*.07,height:w*.094,
                 child:press(heroName(game,hero),info,Row(mainAxisAlignment:MainAxisAlignment.center,children:[
                   characterTile(game.character(hero.spriteId), side: w*.092),
@@ -499,6 +551,9 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
             ])),
             if (height-side>=w*.18) Positioned(bottom:(height-side)*.25-w*.03,left:w*.03,right:w*.03,
               height:w*.06,child:label(selection(),w*.04,canCombine ? amber : cream)),
+            if (celebratedUnit case final unit?)
+              Positioned(top: math.max(0.0, (height-side)*.25-w*.045),
+                left: 0, right: 0, height: w*.09, child: _celebration(unit, w)),
           ])),
           SizedBox(width:inner,child:portraitsBar(inner)),
           SizedBox(width:inner,child:commands(inner)),

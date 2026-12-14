@@ -127,6 +127,39 @@ class FieldPainter extends CustomPainter {
   bool shouldRepaint(FieldPainter oldDelegate) => true;
 }
 
+class _MergeBurst extends CustomPainter {
+  const _MergeBurst(this.position, this.color, this.progress);
+  final Offset position;
+  final Color color;
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final center = position * w;
+    final spread = Curves.easeOutCubic.transform(progress);
+    final fade = 1 - progress;
+    final ink = Paint()..isAntiAlias = false;
+    canvas.drawCircle(center, w * (.025 + spread * .10), ink
+      ..color = color.withValues(alpha: fade * fade)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * .012 * fade);
+    ink.style = PaintingStyle.fill;
+    for (var i = 0; i < 12; i++) {
+      final ray = Offset.fromDirection(i * math.pi / 6);
+      final p = center + ray * w * (.045 + spread * (i.isEven ? .105 : .065));
+      final pixel = w * .009 * fade;
+      ink.color = (i.isEven ? cream : color).withValues(alpha: fade);
+      canvas.drawRect(Rect.fromCenter(center: p, width: pixel * 3, height: pixel), ink);
+      canvas.drawRect(Rect.fromCenter(center: p, width: pixel, height: pixel * 3), ink);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MergeBurst old) =>
+      position != old.position || color != old.color || progress != old.progress;
+}
+
 class _StarField extends CustomPainter {
   @override
   void paint(Canvas canvas,Size size) {
