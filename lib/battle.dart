@@ -576,7 +576,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     onPopInvokedWithResult:(didPop,_) {
       if (!didPop) { if (!active) { exit(); } else { pause(); } }
     },
-    child:Portrait((w,h) {
+    child:Portrait(game, (w,h) {
       final inner = w*.95;
       final height = h - inner*(.217+.165) - math.max(45.0,inner*.106) - 10;
       side = math.min(w,height);
@@ -614,6 +614,6 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
         ]),
         if (paused || lost || won) Positioned.fill(child:overlay()),
       ]);
-    }));
+    }, onGuideVisibilityChanged: (visible) => modal = visible));
 }
 

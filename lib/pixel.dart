@@ -1,14 +1,15 @@
 part of 'main.dart';
 
 class Portrait extends StatelessWidget {
-  const Portrait(this.body, {this.footer, super.key});
+  const Portrait(this.game, this.body,
+      {this.loading = false, this.onGuideVisibilityChanged, super.key});
+  final GameData game;
   final Widget Function(double w, double h) body;
-  final Widget? footer;
+  final bool loading;
+  final ValueChanged<bool>? onGuideVisibilityChanged;
 
   Widget viewport(BuildContext context, BoxConstraints box) {
-    final maxWidth = footer == null
-        ? math.max(315.0, box.maxHeight * .69)
-        : math.max(280.0, box.maxHeight / 1.49);
+    final maxWidth = math.max(280.0, box.maxHeight / 1.49);
     final w = math.min(530.0, math.min(box.maxWidth, maxWidth));
     final h = math.min(w * 2.24, math.max(box.maxHeight, w * 1.49));
     return Center(child: SingleChildScrollView(
@@ -21,15 +22,64 @@ class Portrait extends StatelessWidget {
     final content = LayoutBuilder(builder: viewport);
     // An iOS web view can report zero inset even with the home indicator visible.
     // SafeArea takes the larger of this minimum and the system inset.
-    final protectFooter = footer != null && kIsWeb &&
+    final protectFooter = kIsWeb &&
         Theme.of(context).platform == TargetPlatform.iOS;
     return Scaffold(body: SafeArea(
       minimum: protectFooter ? const EdgeInsets.only(bottom: 34) : EdgeInsets.zero,
-      child: footer == null ? content : Column(children: [
+      child: Column(children: [
         Expanded(child: content),
-        footer!,
+        _HeroBanner(game, loading: loading, onGuideVisibilityChanged: onGuideVisibilityChanged),
       ]),
     ));
+  }
+}
+
+class _HeroBanner extends StatelessWidget {
+  const _HeroBanner(this.game, {required this.loading, this.onGuideVisibilityChanged});
+  final GameData game;
+  final bool loading;
+  final ValueChanged<bool>? onGuideVisibilityChanged;
+
+  Future<void> showHeroes(BuildContext context) async {
+    game.tap();
+    final t = game.t;
+    onGuideVisibilityChanged?.call(true);
+    try {
+      await popup(context, t('영웅 ${heroes.length}종', '${heroes.length} heroes'), Column(children: [
+        Text(t('전투 시작 시 한 명이 12시에 배치됩니다. 소환 및 조합 대상에서 제외됩니다.',
+            'One hero guards the north at the start. Heroes cannot be summoned or merged.')),
+        for (final hero in heroes) ListTile(
+          leading: characterTile(game.character(hero.spriteId), side: 45),
+          title: Text(heroName(game, hero)),
+          subtitle: Text('${heroAttackLabel(game, hero)}\n${ability(game, hero)}')),
+      ]));
+    } finally {
+      onGuideVisibilityChanged?.call(false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = game.t;
+    final title = t('영웅 ${heroes.length}종 능력 보기', 'Explore all ${heroes.length} heroes');
+    final banner = DecoratedBox(decoration: const BoxDecoration(
+      gradient: LinearGradient(colors: [Color(0xff182758), Color(0xff492569), Color(0xff25204d)]),
+      border: Border(top: BorderSide(color: Color(0xff8262b3), width: 2)),
+    ), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(children: [
+        label(t('광고', 'AD'), 12, const Color(0xffdac8f7)),
+        const SizedBox(width: 8),
+        if (loading)
+          const Icon(Icons.shield, color: amber, size: 32)
+        else
+          for (final hero in heroes.take(2))
+            characterTile(game.character(hero.spriteId), side: 42),
+        const SizedBox(width: 6),
+        Expanded(child: label(title, 18, amber)),
+        if (!loading) const Icon(Icons.chevron_right, color: amber),
+      ])));
+    return SizedBox(height: 54, width: 530,
+      child: loading ? banner : press(title, () => showHeroes(context), banner));
   }
 }
 

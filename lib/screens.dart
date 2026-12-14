@@ -151,36 +151,6 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
       ]));
   }
 
-  void showHeroes() {
-    game.tap();
-    popup(context, t('영웅 ${heroes.length}종', '${heroes.length} heroes'), Column(children: [
-      Text(t('전투 시작 시 한 명이 12시에 배치됩니다. 소환 및 조합 대상에서 제외됩니다.',
-          'One hero guards the north at the start. Heroes cannot be summoned or merged.')),
-      for (final hero in heroes) ListTile(
-        leading: characterTile(game.character(hero.spriteId), side: 45),
-        title: Text(heroName(game,hero)),
-        subtitle: Text('${heroAttackLabel(game, hero)}\n${ability(game,hero)}')),
-    ]));
-  }
-
-  Widget heroBanner() {
-    final title = t('영웅 ${heroes.length}종 능력 보기', 'Explore all ${heroes.length} heroes');
-    return SizedBox(height: 54, width: 530, child: press(title, showHeroes,
-      DecoratedBox(decoration: const BoxDecoration(
-        gradient: LinearGradient(colors: [Color(0xff182758), Color(0xff492569), Color(0xff25204d)]),
-        border: Border(top: BorderSide(color: Color(0xff8262b3), width: 2)),
-      ), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Row(children: [
-          label(t('광고', 'AD'), 12, const Color(0xffdac8f7)),
-          const SizedBox(width: 8),
-          for (final hero in heroes.take(2))
-            characterTile(game.character(hero.spriteId), side: 42),
-          const SizedBox(width: 6),
-          Expanded(child: label(title, 18, amber)),
-          const Icon(Icons.chevron_right, color: amber),
-        ])))));
-  }
-
   void editNickname() => withEmail(() {
     popup(context, t('닉네임 변경', 'Change nickname'), _NicknameEditor(game));
   });
@@ -209,7 +179,7 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
         child: art));
   }
 
-  Widget lobby() => Portrait((w, h) => Column(children: [
+  Widget lobby() => Portrait(game, (w, h) => Column(children: [
     Expanded(child: Stack(fit: StackFit.expand, children: [
       CustomPaint(painter: _StarField()),
       Positioned(bottom:0,left:0,right:0,height:w*.88,
@@ -267,15 +237,15 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
         Expanded(child:artButton(game,const Rect.fromLTRB(773,678,1004,749),'소환','Summon',summonGuide,icon:Icons.casino)),
       ])),
     ])),
-  ]), footer: heroBanner());
+  ]));
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: game,
     builder: (_, __) {
-      if (!ready) return Portrait(welcome);
+      if (!ready) return Portrait(game, welcome, loading: true);
       if (allowGuest || game.session.linked) return lobby();
-      return Portrait((w,h) => Stack(fit: StackFit.expand, children: [
+      return Portrait(game, (w,h) => Stack(fit: StackFit.expand, children: [
         welcome(w,h),
         Positioned(left: w*.055, right: w*.055, bottom: h*.045,
           child: frame(Column(mainAxisSize: MainAxisSize.min, children: [
@@ -393,7 +363,7 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(listenable:game,builder:(_,__) =>
-    Portrait((w,h)=>Column(children:[
+    Portrait(game, (w,h)=>Column(children:[
       SizedBox(height:w*.21, child:Stack(fit:StackFit.expand,children:[
         tile(game.atlas,const Rect.fromLTRB(518,773,1019,877),fit:BoxFit.fill),
         if(game.english) Center(child:SizedBox(width:w*.34,height:w*.11,child:frame(Center(child:label('Settings',w*.054))))),
