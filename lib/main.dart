@@ -72,7 +72,7 @@ class GameData extends ChangeNotifier {
 
   Timer? _energyTimer;
   bool music = true, sound = true, vibration = true, high = true, english = false;
-  bool _foreground = true, disposed = false;
+  bool disposed = false;
   int bestWave = 0, seconds = 0, gold = 120, experience = 0, energy = maxEnergy;
   int _energyUpdatedAt = 0;
   late ui.Image atlas, board, cast;
@@ -109,7 +109,7 @@ class GameData extends ChangeNotifier {
       high = p.getBool('high') ?? true;
       english = p.getBool('english') ?? false;
     } catch (e) { debugPrint('Preferences: $e'); }
-    if (!disposed) audio.setMusic(music && _foreground);
+    if (!disposed) audio.setMusic(music);
   }
 
   String _profile = '';
@@ -220,7 +220,7 @@ class GameData extends ChangeNotifier {
     switch (key) {
       case 'music':
         music = value;
-        audio.setMusic(music && _foreground);
+        audio.setMusic(music);
       case 'sound':
         sound = value;
         if (!sound) audio.stopEffects();
@@ -234,13 +234,11 @@ class GameData extends ChangeNotifier {
   }
 
   void setForeground(bool active) {
-    _foreground = active;
-    audio.setMusic(music && active);
-    if (!active) audio.stopEffects();
+    if (!disposed) audio.setForeground(active);
   }
 
   void tap({bool merge = false, bool celebrate = false}) {
-    if (sound && !disposed && _foreground) {
+    if (sound && !disposed) {
       audio.play(merge ? 'merge' : 'chime');
       if (celebrate) audio.play('celebrate');
     }

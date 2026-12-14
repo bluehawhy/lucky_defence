@@ -323,7 +323,10 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     Navigator.of(context).pop();
   }
 
-  void pause() => setState(() { paused = !paused; drag = -1; });
+  void pause() {
+    if (paused) game.audio.resumeBattle();
+    setState(() { paused = !paused; drag = -1; });
+  }
 
   Widget overlay() => ColoredBox(color: const Color(0xb309051b),
     child: Center(child: SizedBox(width:285,child:frame(Column(mainAxisSize:MainAxisSize.min,children:[

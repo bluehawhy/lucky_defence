@@ -13,7 +13,18 @@ class GameAudio {
   final _effects = {
     for (final name in ['merge', 'chime', 'celebrate']) name: AudioPlayer(),
   };
-  bool _enabled = false, _disposed = false;
+  bool _enabled = false, _foreground = true, _disposed = false;
+
+  void setForeground(bool active) {
+    _foreground = active;
+    if (!active) stopEffects();
+    _queueMusic();
+  }
+
+  void resumeBattle() {
+    _foreground = true;
+    _changes = _changes.then((_) => _syncMusic(restart: true));
+  }
 
   GameAudio() {
     for (final entry in _effects.entries) {
@@ -46,14 +57,17 @@ class GameAudio {
     _changes = _changes.then((_) => _syncMusic());
   }
 
-  Future<void> _syncMusic() async {
+  Future<void> _syncMusic({bool restart = false}) async {
     if (_disposed) return;
     try {
-      if (!_enabled) {
+      if (!_enabled || !_foreground) {
         if (_music.state == PlayerState.playing) await _music.pause();
         return;
       }
       final track = _track;
+      if (restart && _music.state == PlayerState.playing) {
+        await _music.pause();
+      }
       if (track != _loaded) {
         if (_loaded != null) await _music.stop();
         _loaded = null;
@@ -63,7 +77,7 @@ class GameAudio {
         await _music.setSource(AssetSource('audio/${track.file}'));
         _loaded = track;
       }
-      if (_enabled && !_disposed && track == _track &&
+      if (_enabled && _foreground && !_disposed && track == _track &&
           _music.state != PlayerState.playing) {
         await _music.resume();
       }
@@ -75,10 +89,11 @@ class GameAudio {
   void play(String name) => unawaited(_play(name));
 
   Future<void> _play(String name) async {
+    if (_disposed || !_foreground) return;
     final player = _effects[name]!;
     try {
       if (player.state == PlayerState.playing) await player.stop();
-      if (_disposed) return;
+      if (_disposed || !_foreground) return;
       if (player.source == null) {
         await player.play(AssetSource('audio/$name.wav'), volume: .55);
       } else {

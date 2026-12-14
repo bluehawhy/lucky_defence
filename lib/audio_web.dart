@@ -27,16 +27,91 @@ class GameAudio {
   final _loading = <String>{};
   final _effects = <String, web.AudioBufferSourceNode>{};
   late final JSFunction _gesture = ((web.Event _) => _activate()).toJS;
+  late final JSFunction _visibility = ((web.Event event) {
+    setForeground(event.type != 'pagehide' && !web.document.hidden);
+  }).toJS;
   web.AudioContext? _context;
   web.AudioBufferSourceNode? _music;
   bool _enabled = false, _activated = false, _disposed = false;
+  bool _foreground = !web.document.hidden;
+  bool _unlockNeeded = true;
+  Timer? _recovery;
+  final _clockCheck = Stopwatch();
+  double? _lastAudioTime;
+  double _startedAt = 0, _offset = 0;
+  MusicTrack? _pausedTrack;
 
   GameAudio() {
     // Capture gestures before Flutter dispatches them, including on pushed routes.
     for (final event in _gestures) {
       web.window.addEventListener(event, _gesture, true.toJS);
     }
+    web.document.addEventListener('visibilitychange', _visibility);
+    web.window.addEventListener('pagehide', _visibility);
+    web.window.addEventListener('pageshow', _visibility);
     _prepare();
+  }
+
+  void setForeground(bool active) {
+    if (_disposed) return;
+    _recovery?.cancel();
+    _foreground = active && !web.document.hidden;
+    if (!_foreground) {
+      _unlockNeeded = true;
+      _lastAudioTime = null;
+      _stopMusic();
+      stopEffects();
+      return;
+    }
+    _prepare();
+    final context = _context;
+    if (!_activated || context == null || context.state == 'closed') return;
+    if (_enabled) _setSession('playback');
+    if (context.state != 'running') unawaited(_resume(context));
+    _checkClock(context);
+    _syncMusic();
+    _recovery = Timer(const Duration(milliseconds: 450), () {
+      if (_context != context || !_foreground || !_checkClock(context)) return;
+      _unlockNeeded = true;
+      unawaited(_restartClock(context));
+    });
+  }
+
+  Future<void> _restartClock(web.AudioContext context) async {
+    try {
+      if (context.state == 'running') await context.suspend().toDart;
+      if (!_disposed && _foreground && context == _context) await _resume(context);
+    } catch (e) {
+      debugPrint('Audio recovery: $e');
+    }
+  }
+
+  void resumeBattle() {
+    if (_disposed || web.document.hidden) return;
+    // Reconnect the loop at its current position even if the browser kept
+    // reporting the old source as active throughout the interruption.
+    _stopMusic();
+    _activate();
+    setForeground(true);
+  }
+
+  // After an interruption a browser can report "running" with a frozen clock.
+  bool _checkClock(web.AudioContext context) {
+    if (_lastAudioTime != context.currentTime) {
+      _lastAudioTime = context.currentTime;
+      _clockCheck..reset()..start();
+      return false;
+    }
+    return _clockCheck.elapsedMilliseconds > 350;
+  }
+
+  void _retireContext(web.AudioContext context) {
+    _stopMusic();
+    stopEffects();
+    _context = null;
+    _lastAudioTime = null;
+    _unlockNeeded = true;
+    if (context.state != 'closed') context.close();
   }
 
   void _prepare() {
@@ -73,17 +148,29 @@ class GameAudio {
   }
 
   void _activate() {
-    if (_disposed) return;
+    if (_disposed || web.document.hidden) return;
+    // A visible tap also recovers from a missing Flutter resumed event.
+    _foreground = true;
+    final previous = _context;
+    if (previous != null && (previous.state == 'closed' ||
+        (_activated && (_checkClock(previous) ||
+            (_unlockNeeded && previous.state != 'running'))))) {
+      // Recreate inside the user gesture and reuse the decoded music and SFX.
+      _retireContext(previous);
+    }
     if (_context == null || !_buffers.containsKey(_track.file) ||
         _names.any((name) => !_buffers.containsKey(name) && !_loading.contains(name))) {
       _prepare();
     }
     final context = _context;
     if (context == null) return;
+    if (_enabled && _unlockNeeded) _setSession('playback');
     // Call resume inside the gesture itself, before awaiting any asset work.
     if (context.state != 'running') unawaited(_resume(context));
-    if (!_activated) {
+    if (_unlockNeeded) {
       _activated = true;
+      _unlockNeeded = false;
+      _checkClock(context);
       final unlock = context.createBufferSource();
       unlock.buffer = context.createBuffer(1, 1, context.sampleRate);
       unlock.connect(context.destination);
@@ -95,7 +182,9 @@ class GameAudio {
   Future<void> _resume(web.AudioContext context) async {
     try {
       await context.resume().toDart;
+      if (!_disposed && _foreground && _context == context) _syncMusic();
     } catch (e) {
+      if (_context == context) _unlockNeeded = true;
       debugPrint('Audio resume: $e');
     }
   }
@@ -115,7 +204,14 @@ class GameAudio {
     source.buffer = buffer;
     source.loop = loop;
     source.connect(volume);
-    source.start();
+    if (loop) {
+      final offset = _pausedTrack == _track ? _offset % buffer.duration : 0.0;
+      _startedAt = context.currentTime - offset;
+      _pausedTrack = null;
+      source.start(0, offset);
+    } else {
+      source.start();
+    }
     return source;
   }
 
@@ -130,6 +226,7 @@ class GameAudio {
 
   void setMusic(bool enabled) {
     _enabled = enabled;
+    if (!_foreground || _disposed) return;
     if (enabled) _prepare();
     final context = _context;
     if (enabled && _activated && context != null && context.state != 'running') {
@@ -146,14 +243,22 @@ class GameAudio {
     }
   }
 
+  void _stopMusic() {
+    final source = _music;
+    if (source == null) return;
+    _pausedTrack = _playing;
+    _offset = _context!.currentTime - _startedAt;
+    source.stop();
+    _setSession('auto');
+    _music = null;
+    _playing = null;
+    _musicGain = null;
+  }
+
   void _syncMusic() {
+    if (_disposed || !_foreground || _context?.state == 'closed') return;
     if (!_enabled) {
-      if (_music == null) return;
-      _music?.stop();
-      _setSession('auto');
-      _music = null;
-      _playing = null;
-      _musicGain = null;
+      _stopMusic();
       return;
     }
     final buffer = _buffers[_track.file];
@@ -176,7 +281,7 @@ class GameAudio {
 
   void play(String name) {
     final buffer = _buffers['$name.wav'];
-    if (buffer == null || _disposed) return;
+    if (buffer == null || _disposed || !_foreground) return;
     _effects.remove(name)?.stop();
     _effects[name] = _start(buffer);
   }
@@ -190,6 +295,10 @@ class GameAudio {
 
   void dispose() {
     _disposed = true;
+    _recovery?.cancel();
+    web.document.removeEventListener('visibilitychange', _visibility);
+    web.window.removeEventListener('pagehide', _visibility);
+    web.window.removeEventListener('pageshow', _visibility);
     for (final event in _gestures) {
       web.window.removeEventListener(event, _gesture, true.toJS);
     }
