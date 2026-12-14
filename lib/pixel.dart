@@ -19,7 +19,12 @@ class Portrait extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final content = LayoutBuilder(builder: viewport);
+    // An iOS web view can report zero inset even with the home indicator visible.
+    // SafeArea takes the larger of this minimum and the system inset.
+    final protectFooter = footer != null && kIsWeb &&
+        Theme.of(context).platform == TargetPlatform.iOS;
     return Scaffold(body: SafeArea(
+      minimum: protectFooter ? const EdgeInsets.only(bottom: 34) : EdgeInsets.zero,
       child: footer == null ? content : Column(children: [
         Expanded(child: content),
         footer!,
