@@ -73,7 +73,7 @@ class FieldPainter extends CustomPainter {
     sprite(c, heroImage, imageBounds(heroImage), heroAt, w*.123);
     sprite(c,game.atlas,const Rect.fromLTRB(246,1005,273,1026),heroAt-Offset(0,w*.083),w*.06);
     for(final enemy in enemies) {
-      final p=enemy.progress - (1-phase)*(enemy.boss ? .005 : .009);
+      final p=enemy.progress - (1-phase)*enemy.step;
       final at=onRoad(p)*w;
       final h=w*(enemy.boss ? .123 : .082);
       sprite(c,game.cast,enemyPortrait,at,h,flip:p<.25 || p>.75);

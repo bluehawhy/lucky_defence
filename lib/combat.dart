@@ -59,6 +59,7 @@ class Invader {
   double get maxHp => spec.hp.toDouble();
   double get maxShield => spec.shield.toDouble();
   bool get boss => spec.boss;
+  double get step => boss ? .005 : .009;
 
   void hit(Attack attack, int upgrades) {
     final raw = attack.perHit(upgrades).toDouble();

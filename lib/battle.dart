@@ -72,12 +72,19 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   static const int enemyLimit = 100;
   static const int allyLimit = 40;
   int selectedDefenderIndex = -1;
-  int spawned = 0, spawnTicks = 0;
+  static const regularWaveMs = 15000;
+  static const bossWaveMs = 60000;
+  int get waveDurationMs => roundSpecs[wave - 1].boss ? bossWaveMs : regularWaveMs;
+  int spawned = 0, waveElapsedMs = 0;
+  int get enemiesThisWave => 7 + wave * 2;
+  int get secondsLeft => math.max(0, (waveDurationMs - waveElapsedMs + 999) ~/ 1000);
   final heroClock = AttackClock();
   static const tickDuration = Duration(milliseconds: 350);
   static final tickSeconds = tickDuration.inMilliseconds / 1000;
   double elapsed = 0;
   bool active = true, paused = false, lost = false, won = false;
+  bool bossTimedOut = false;
+  bool get bossAlive => roundSpecs[wave - 1].boss && invaders.any((e) => e.boss);
 
   @override
   void initState() {
@@ -211,29 +218,48 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     }
   }
 
+  void _spawnDue() {
+    final total = enemiesThisWave;
+    final spec = roundSpecs[wave - 1];
+    // Multiple enemies can arrive in one tick. Stagger their positions by age.
+    while (spawned < total && invaders.length < enemyLimit &&
+        spawned * waveDurationMs <= waveElapsedMs * total) {
+      final regular = spec.boss && spawned > 0;
+      final enemy = Invader(regular ? roundSpecs[wave - 2] : spec);
+      final ageMs = waveElapsedMs - spawned * waveDurationMs / total;
+      enemy.progress = enemy.step * ageMs / tickDuration.inMilliseconds;
+      invaders.add(enemy);
+      spawned++;
+    }
+  }
+
   void tick() {
     if (!mounted || !active || modal || paused || lost || won) return;
     setState(() {
       fadingEnemies.removeWhere((e) => DateTime.now().difference(e.at).inMilliseconds >= 1400);
       elapsed += tickSeconds;
       bolts.clear();
-      spawnTicks++;
-      // 웨이브 적 수량은 문서에서 확정되지 않아 기존 프로토타입 수식을 임시 유지한다.
-      final total = 7 + wave * 2;
-      if (spawned < total && spawnTicks >= 4) {
-        spawnTicks = 0;
-        final spec = roundSpecs[wave - 1];
-        final isBoss = spec.boss && spawned == total - 1;
-        invaders.add(Invader(spec.boss && !isBoss ? roundSpecs[wave - 2] : spec));
-        spawned++;
-      }
+      waveElapsedMs += tickDuration.inMilliseconds;
       for (final enemy in invaders) {
-        enemy.progress += enemy.boss ? .005 : .009;
+        enemy.progress = (enemy.progress + enemy.step) % 1.0;
       }
-      for (final enemy in invaders) {
-        if (enemy.progress >= 1) enemy.progress -= 1;
+      _spawnDue();
+      // Check before granting rewards or letting another attack land after time.
+      bossTimedOut = waveElapsedMs >= waveDurationMs && bossAlive;
+      if (!bossTimedOut && wave < roundSpecs.length && waveElapsedMs >= waveDurationMs &&
+          invaders.length < enemyLimit) {
+        game.completeWave(wave);
+        // Subtract the outgoing duration before switching to a different wave.
+        waveElapsedMs -= waveDurationMs;
+        wave++;
+        game.battleMusic(musicOwner, wave);
+        spawned = 0;
+        coins += 25;
+        game.saveBattle(wave, elapsed, coins);
+        flash(t('웨이브 시작 · 골드 +25','Next wave · +25 gold'));
+        _spawnDue();
       }
-      if (invaders.length >= enemyLimit) {
+      if (bossTimedOut || invaders.length >= enemyLimit) {
         lost = true;
         active = false;
         game.saveBattle(wave, elapsed, coins);
@@ -248,21 +274,12 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
         final attack = hero.attack;
         if (attack != null) _fire(heroSpot, .42, attack, heroClock, 0, cyan);
       }
-      if (!lost && spawned >= total && invaders.isEmpty && active) {
+      if (!lost && wave == roundSpecs.length && waveElapsedMs >= waveDurationMs &&
+          spawned == enemiesThisWave && invaders.isEmpty) {
         game.completeWave(wave);
-        if (wave >= roundSpecs.length) {
-          won = true;
-          active = false;
-          game.saveBattle(wave, elapsed, coins);
-        } else {
-          wave++;
-          game.battleMusic(musicOwner, wave);
-          spawned = 0;
-          spawnTicks = 0;
-          coins += 25;
-          game.saveBattle(wave, elapsed, coins);
-          flash(t('방어 성공 · 골드 +25','Wave clear · +25 gold'));
-        }
+        won = true;
+        active = false;
+        game.saveBattle(wave, elapsed, coins);
       }
     });
     if (active) motion.forward(from:0);
@@ -399,7 +416,9 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       label(won ? t('방어 성공','Victory') : lost ? t('방어 실패','Defeat') : t('일시정지','Paused'),28,amber),
       const SizedBox(height: 8),
       label('WAVE $wave    ${clock(elapsed)}    ${t('처치','Kills')} $kills'),
-      if (lost) label(t('적이 100기에 도달했습니다','Enemy limit reached'),16,red),
+      if (lost) label(bossTimedOut
+          ? t('60초 안에 보스를 처치하지 못했습니다', 'Boss not defeated within 60s')
+          : t('적이 100기에 도달했습니다', 'Enemy limit reached'), 16, red),
       const SizedBox(height: 14),
       SizedBox(height:54,child: button(active ? t('계속하기','Resume') : t('다시 시작','Retry'),(){
         if (active) {
@@ -429,6 +448,11 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     modal = true;
     try {
       await popup(context, 'WAVE $wave / ${roundSpecs.length}', Column(children: [
+        Text(t('일반 웨이브는 15초, 보스 웨이브는 60초입니다. 일반 적은 다음 웨이브에도 남습니다. 보스를 60초 안에 처치하지 못하면 패배합니다.',
+            'Normal waves last 15s. Regular enemies carry over. Defeat each boss within its 60s wave or lose.')),
+        const SizedBox(height: 8),
+        Text(t('이번 웨이브 출현  $spawned / $enemiesThisWave',
+            'Spawned this wave  $spawned / $enemiesThisWave'), style: const TextStyle(color: amber)),
         for (final enemy in [if (spec.boss) roundSpecs[wave - 2], spec])
           ListTile(
             title: Text('${enemy.boss && !game.english ? "보스 · " : ""}${t(enemy.name, enemy.boss ? "Boss" : "Enemy")} · ${enemy.size.label(game)}'),
@@ -449,9 +473,13 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
         tile(game.atlas,const Rect.fromLTRB(15,779,73,828),fit:BoxFit.fill))),
       Expanded(flex:5,child:press(t('웨이브 정보','Wave info'),waveInfo,
         frame(Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Flexible(child: label('WAVE $wave / ${roundSpecs.length}', w*.046)),
-          const SizedBox(width: 4),
-          Icon(Icons.info_outline, color: cream, size: w*.04),
+          Expanded(child: label('WAVE $wave/${roundSpecs.length}', w*.041)),
+          const SizedBox(width: 3),
+          if (!bossAlive && secondsLeft > 0) ...[
+            label('${secondsLeft}s', w*.038, secondsLeft <= 3 ? red : amber),
+            const SizedBox(width: 3),
+          ],
+          Icon(Icons.info_outline, color: cream, size: w*.036),
         ])))),
       Expanded(flex:3,child:frame(Row(children:[
         tile(game.atlas,const Rect.fromLTRB(282,786,306,819),side:w*.044),
@@ -496,6 +524,21 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
           ),
         )),
     ])));
+
+  Widget _bossClock(double w) {
+    final spec = roundSpecs[wave - 1];
+    final color = secondsLeft <= 10 ? red : amber;
+    return Center(child: FittedBox(fit: BoxFit.scaleDown, child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.hourglass_bottom, color: color, size: w * .055),
+        SizedBox(width: w * .014),
+        label(t('보스 · ${spec.name}', 'BOSS · WAVE $wave'), w * .041, cream),
+        SizedBox(width: w * .03),
+        label(clock(secondsLeft.toDouble()), w * .061, color),
+      ],
+    )));
+  }
 
   Widget _celebration(Defender unit, double w) {
     final rank = rankName(game, unit.rank);
@@ -593,25 +636,32 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     child:Portrait(game, (w,h) {
       final inner = w*.95;
       final height = h - inner*(.217+.165) - math.max(45.0,inner*.106) - 10;
-      side = math.min(w,height);
+      // Keep the board still when the celebration temporarily replaces the clock.
+      final reserved = roundSpecs[wave - 1].boss ? w * .09 : 0.0;
+      side = math.min(w, height - reserved);
+      final above = math.max(reserved, (height - side) / 2);
+      final below = math.max(0.0, height - side - above);
+      final notice = celebratedUnit;
       return Stack(fit:StackFit.expand,children:[
         Column(children:[
           const SizedBox(height:4),
           SizedBox(width:inner,child:hud(inner)),
           Expanded(child:Stack(fit:StackFit.expand,children:[
             RepaintBoundary(child:CustomPaint(painter:_StarField())),
-            Center(child:Stack(
+            Positioned(top: above, left: (w-side)/2, child:Stack(
             alignment:Alignment.center,children:[
               field(side),
-              if (height-side<w*.18) Positioned(bottom:side*.018,left:side*.03,right:side*.03,child:IgnorePointer(
+              if (below<w*.09) Positioned(bottom:side*.018,left:side*.03,right:side*.03,child:IgnorePointer(
                 child:Center(child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:3),
                   color:const Color(0xd4100e29),child:label(selection(),side*.034,canCombine ? amber : cream))))),
             ])),
-            if (height-side>=w*.18) Positioned(bottom:(height-side)*.25-w*.03,left:w*.03,right:w*.03,
+            if (below>=w*.09) Positioned(bottom:below*.5-w*.03,left:w*.03,right:w*.03,
               height:w*.06,child:label(selection(),w*.04,canCombine ? amber : cream)),
-            if (celebratedUnit case final unit?)
-              Positioned(top: math.max(0.0, (height-side)*.25-w*.045),
-                left: 0, right: 0, height: w*.09, child: _celebration(unit, w)),
+            if (notice != null || bossAlive)
+              Positioned(top: math.max(0.0, above / 2 - w * .045),
+                left: 0, right: 0, height: w * .09, child: IgnorePointer(
+                  child: notice != null ? _celebration(notice, w) : _bossClock(w),
+                )),
           ])),
           SizedBox(width:inner,child:portraitsBar(inner)),
           SizedBox(width:inner,child:commands(inner)),
