@@ -17,7 +17,7 @@ class _LoginState extends State<_LoginGate> with WidgetsBindingObserver {
       defaultValue: 'https://api.bluewaikiki.top/lucky_defence');
   final input = TextEditingController();
   Timer? timer;
-  String? device, code, account, error;
+  String? device, account, error;
   bool busy = false, active = true, restoring = true;
   String t(String ko, String en) => widget.game.t(ko, en);
 
@@ -93,7 +93,6 @@ class _LoginState extends State<_LoginGate> with WidgetsBindingObserver {
     if (saved != null) {
       final data = jsonDecode(saved);
       device = data['device'] as String;
-      code = data['code'] as String?;
     }
     restoring = false;
     if (device != null) await check();
@@ -102,25 +101,20 @@ class _LoginState extends State<_LoginGate> with WidgetsBindingObserver {
   Future<void> send() async {
     FocusScope.of(context).unfocus();
     final data = await post('email-link', input.text.trim());
-    await storage.write(key: key, value: jsonEncode(data));
     device = data['device'] as String;
-    code = data['code'] as String;
+    await storage.write(key: key, value: jsonEncode({'device': device}));
   }
 
   Future<void> check() async {
     final data = await post('status');
     if (!mounted || data['verified'] != true) return;
-    if (code != null) {
-      await storage.write(key: key, value: jsonEncode({'device': device}));
-      code = null;
-    }
     await widget.game.selectProfile(data['id'] as int);
     account = data['email'] as String;
   }
 
   Future<void> clear() async {
     await storage.delete(key: key);
-    device = code = account = null;
+    device = account = null;
     if (mounted) input.clear();
   }
 
@@ -150,7 +144,7 @@ class _LoginState extends State<_LoginGate> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     if (account != null) return Portrait((w,h) => widget.lobby(w,h,showAccount));
-    final pending = code != null;
+    final pending = device != null;
     final waiting = restoring || device != null;
     return Portrait((w,h) => Stack(fit: StackFit.expand, children: [
       widget.background(w,h),
@@ -160,20 +154,15 @@ class _LoginState extends State<_LoginGate> with WidgetsBindingObserver {
               : t('이메일 로그인', 'Email sign in'), 24, amber),
           const SizedBox(height: 12),
           if (pending) ...[
-            Text(t('운빨디펜스 메일에서 ‘인증 화면 열기’를 누르고 15분 안에 아래 숫자를 입력하세요.',
-                'Open the link in your email and enter this number within 15 minutes.'),
-                textAlign: TextAlign.center),
+            const Icon(Icons.mark_email_unread_outlined, color: cyan, size: 42),
             const SizedBox(height: 10),
-            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              for (final digit in code!.split(''))
-                Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: SizedBox(width: 40, height: 50,
-                    child: frame(Center(child: label(digit, 32, cyan)),
-                      fill: bg, trim: steelLine, pad: 4))),
-            ]),
+            Text(t('받은 메일에서 인증 버튼을 눌러 주세요.\n링크는 15분 동안 사용할 수 있어요.',
+                'Tap the verification button in your email within 15 minutes.'),
+                textAlign: TextAlign.center),
             const SizedBox(height: 8),
-            label(t('인증 후 이 화면으로 돌아오면 자동으로 로그인돼요.',
-              'Return here after verification to sign in.'), 14),
+            Text(t('인증 후 이 화면으로 돌아오면 자동으로 로그인돼요.',
+              'Return here after verification to sign in.'),
+              textAlign: TextAlign.center, style: const TextStyle(color: cyan)),
           ] else if (!waiting)
             TextField(controller: input, enabled: !busy,
               decoration: InputDecoration(hintText: 'name@example.com',

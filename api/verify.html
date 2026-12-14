@@ -33,55 +33,43 @@ form:not([hidden])+p{color:#ffaba5;font-size:14px}
 <img alt="" width="88" height="88" src="data:image/png;base64,ICON_DATA">
 <strong>✦ 운빨디펜스 ✦</strong>
 <h1>이메일 인증</h1>
-<form method="post" hidden>
-<label for="code">로그인을 요청한 게임 화면에 표시된<br>숫자 4자리를 입력하세요.</label>
-<input id="code" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="0000" required autocomplete="off">
-<button>로그인 승인</button>
-<small>요청 후 15분 안에 인증해 주세요.<br>다른 사람이 알려 준 숫자는 입력하지 마세요.</small>
-</form>
-<p role="status" aria-live="polite"></p>
-<noscript>자바스크립트가 지원되는 브라우저에서 메일 링크를 다시 열어 주세요.</noscript>
+<p role="status" aria-live="polite">인증을 확인하고 있어요...</p>
+<button type="button" hidden>다시 시도</button>
+<noscript>자바스크립트를 사용할 수 있는 브라우저에서 메일 링크를 다시 열어 주세요.</noscript>
 </main>
 <script nonce="NONCE">
 const token = new URLSearchParams(location.hash.slice(1)).get('token');
 history.replaceState(null, '', location.pathname);
-const form = document.querySelector('form'), code = document.querySelector('input');
-const msg = document.querySelector('p'), btn = document.querySelector('button');
-function finish(title, text) {
-  form.hidden = true;
-  document.querySelector('h1').textContent = title;
-  msg.textContent = text;
-}
-function expired() {
-  finish('링크를 사용할 수 없어요', '이미 인증했다면 게임으로 돌아가세요. 아직 인증 전이라면 게임에서 새 링크를 요청하세요.');
-}
-if (/^[A-Za-z0-9_-]{43}$/.test(token || '')) form.hidden = false;
-else expired();
-code.oninput = () => { code.value = code.value.replace(/[^0-9]/g,''); };
-form.onsubmit = async event => {
-  event.preventDefault();
-  if (btn.disabled) return;
-  btn.disabled = true;
-  btn.textContent = '인증 중…';
-  msg.textContent = '';
+const title = document.querySelector('h1'), msg = document.querySelector('p');
+const retry = document.querySelector('button');
+async function verify() {
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token || '')) {
+    title.textContent = '링크를 사용할 수 없어요';
+    msg.textContent = '게임에서 새 인증 링크를 요청해 주세요.';
+    return;
+  }
+  retry.hidden = true;
+  title.textContent = '이메일 인증 중';
+  msg.textContent = '잠시만 기다려 주세요.';
   try {
     const response = await fetch(location.pathname, {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({token,code:code.value}), signal:AbortSignal.timeout?.(15000)
+      body:JSON.stringify({token})
     });
     if (response.ok && (await response.json()).verified) {
-      finish('인증 완료!', '로그인을 요청한 기기의 게임 화면으로 돌아가세요. 자동으로 마을에 입장합니다.');
-    } else if ([410,422].includes(response.status)) expired();
-    else if (response.status === 400) {
-      msg.textContent = '숫자가 일치하지 않아요. 5번 틀리면 새 링크가 필요합니다.';
-      code.select();
+      title.textContent = '인증 완료!';
+      msg.textContent = '게임 화면으로 돌아가면 자동으로 로그인됩니다.';
+    } else if ([410,422].includes(response.status)) {
+      title.textContent = '링크를 사용할 수 없어요';
+      msg.textContent = '이미 인증했거나 링크가 만료됐어요. 게임 화면을 확인해 주세요.';
     } else throw Error();
   } catch {
-    msg.textContent = '연결을 확인한 뒤 다시 시도하세요.';
-  } finally {
-    btn.disabled = false;
-    btn.textContent = '로그인 승인';
+    title.textContent = '연결을 확인해 주세요';
+    msg.textContent = '인증을 완료하지 못했어요. 다시 시도해 주세요.';
+    retry.hidden = false;
   }
-};
+}
+retry.onclick = verify;
+verify();
 </script>
 </body></html>

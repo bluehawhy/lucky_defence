@@ -76,7 +76,6 @@ class Login(BaseModel):
 
 class Proof(BaseModel):
     token: str = Field(pattern=r"^[a-zA-Z0-9_-]{43}$")
-    code: str = Field(pattern=r"^[0-9]{4}$")
 
 
 @app.get("/")
@@ -91,12 +90,12 @@ def send(email, token):
     msg["To"] = email
     msg["Subject"] = "[운빨디펜스] 이메일 로그인 인증"
     url = f"{base}/auth/verify#token={token}"
-    msg.set_content(f"""아래 링크에서 게임 화면에 표시된 네 자리 숫자를 입력해 주세요.
+    msg.set_content(f"""아래 링크를 열면 게임에 로그인됩니다.
 
 {url}
 
 이 링크는 15분 동안 한 번만 사용할 수 있습니다.
-직접 요청하지 않았다면 링크를 열지 마세요. 다른 사람이 알려 준 숫자를 입력하지 마세요.""")
+직접 요청하지 않았다면 링크를 열지 말고 이 메일을 무시해 주세요.""")
     msg.add_alternative(mail.replace("LOGIN_URL", escape(url)), subtype="html")
     msg.get_payload()[-1].add_related(
         icon, maintype="image", subtype="png", cid="<knight@bluewaikiki.top>",
@@ -158,24 +157,21 @@ def confirm():
 def verify(body: Proof):
     with db() as conn:
         row = conn.execute("""
-            SELECT device_hash,email,code_hash FROM ld_sessions
+            SELECT device_hash,email FROM ld_sessions
             WHERE link_hash=%s AND expires_at>now() AND attempts<5 FOR UPDATE
         """, (digest(body.token),)).fetchone()
         if not row:
             raise HTTPException(410)
-        key, email, expected = row
-        if secrets.compare_digest(expected, digest(body.token + body.code)):
-            user = conn.execute("""
-                INSERT INTO ld_accounts(email) VALUES (%s)
-                ON CONFLICT(email) DO UPDATE SET verified_at=now() RETURNING id
-            """, (email,)).fetchone()[0]
-            conn.execute("""
-                UPDATE ld_sessions SET account_id=%s,link_hash=NULL,code_hash=NULL,
-                  expires_at=now()+interval '30 days' WHERE device_hash=%s
-            """, (user, key))
-            return {"verified": True}
-        conn.execute("UPDATE ld_sessions SET attempts=attempts+1 WHERE device_hash=%s", (key,))
-    raise HTTPException(400)
+        key, email = row
+        user = conn.execute("""
+            INSERT INTO ld_accounts(email) VALUES (%s)
+            ON CONFLICT(email) DO UPDATE SET verified_at=now() RETURNING id
+        """, (email,)).fetchone()[0]
+        conn.execute("""
+            UPDATE ld_sessions SET account_id=%s,link_hash=NULL,code_hash=NULL,
+              expires_at=now()+interval '30 days' WHERE device_hash=%s
+        """, (user, key))
+    return {"verified": True}
 
 
 @app.post("/auth/status")
