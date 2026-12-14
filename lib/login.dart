@@ -156,14 +156,24 @@ class _LoginState extends State<_LoginGate> with WidgetsBindingObserver {
       widget.background(w,h),
       Positioned(left:w*.055, right:w*.055, bottom:h*.045,
         child: frame(Column(mainAxisSize: MainAxisSize.min, children: [
-          label(pending ? t('메일을 확인해 주세요', 'Check your inbox')
+          label(pending ? t('✦  이메일 인증  ✦', 'Verify your email')
               : t('이메일 로그인', 'Email sign in'), 24, amber),
           const SizedBox(height: 12),
           if (pending) ...[
-            Text(t('15분 안에 메일 링크를 열고 아래 숫자를 입력하세요.',
-                'Open the link within 15 minutes and enter this number.'),
+            Text(t('운빨디펜스 메일에서 ‘인증 화면 열기’를 누르고 15분 안에 아래 숫자를 입력하세요.',
+                'Open the link in your email and enter this number within 15 minutes.'),
                 textAlign: TextAlign.center),
-            label(code!, 40, cyan),
+            const SizedBox(height: 10),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              for (final digit in code!.split(''))
+                Padding(padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: SizedBox(width: 40, height: 50,
+                    child: frame(Center(child: label(digit, 32, cyan)),
+                      fill: bg, trim: steelLine, pad: 4))),
+            ]),
+            const SizedBox(height: 8),
+            label(t('인증 후 이 화면으로 돌아오면 자동으로 로그인돼요.',
+              'Return here after verification to sign in.'), 14),
           ] else if (!waiting)
             TextField(controller: input, enabled: !busy,
               decoration: InputDecoration(hintText: 'name@example.com',
@@ -175,8 +185,8 @@ class _LoginState extends State<_LoginGate> with WidgetsBindingObserver {
             child: Text(error!, textAlign: TextAlign.center, style: const TextStyle(color: red))),
           const SizedBox(height: 10),
           SizedBox(height: 46, width: double.infinity,
-            child: busy ? const Center(child: CircularProgressIndicator(color: amber))
-              : button(waiting ? t('인증 확인', 'Check login') : t('인증 링크 받기', 'Send sign-in link'),
+            child: busy && !pending ? const Center(child: CircularProgressIndicator(color: amber))
+              : button(waiting ? t('인증 상태 확인', 'Check login') : t('인증 링크 받기', 'Send sign-in link'),
                   () => run(restoring ? restore : waiting ? check : send), gold: true)),
           if (device != null) TextButton(onPressed: busy ? null : () => run(logout),
             child: Text(t('취소하고 다시 요청', 'Cancel and start over'))),

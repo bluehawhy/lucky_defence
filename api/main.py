@@ -1,4 +1,6 @@
+import base64
 import hashlib
+from html import escape
 import os
 import secrets
 import smtplib
@@ -16,7 +18,13 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.add_middleware(CORSMiddleware,
     allow_origins=["https://app.bluewaikiki.top"],
     allow_methods=["POST"], allow_headers=["Authorization", "Content-Type"])
-page = Path(__file__).with_name("verify.html").read_text()
+folder = Path(__file__).parent
+icon_path = folder / "Icon-192.png"
+if not icon_path.exists():
+    icon_path = folder.parent / "web/icons/Icon-192.png"
+icon = icon_path.read_bytes()
+page = (folder / "verify.html").read_text().replace("ICON_DATA", base64.b64encode(icon).decode())
+mail = (folder / "email.html").read_text()
 base = os.getenv("PUBLIC_API_URL", "https://api.bluewaikiki.top/lucky_defence").rstrip("/")
 
 
@@ -62,13 +70,18 @@ def send(email, token):
     msg = EmailMessage()
     msg["From"] = os.environ["SMTP_FROM"]
     msg["To"] = email
-    msg["Subject"] = "[운명 방어대] 로그인 요청 확인"
+    msg["Subject"] = "[운빨디펜스] 이메일 로그인 인증"
+    url = f"{base}/auth/verify#token={token}"
     msg.set_content(f"""아래 링크에서 게임 화면에 표시된 네 자리 숫자를 입력해 주세요.
 
-{base}/auth/verify#token={token}
+{url}
 
 이 링크는 15분 동안 한 번만 사용할 수 있습니다.
 직접 요청하지 않았다면 링크를 열지 마세요. 다른 사람이 알려 준 숫자를 입력하지 마세요.""")
+    msg.add_alternative(mail.replace("LOGIN_URL", escape(url)), subtype="html")
+    msg.get_payload()[-1].add_related(
+        icon, maintype="image", subtype="png", cid="<knight@bluewaikiki.top>",
+        disposition="inline")
     with smtplib.SMTP_SSL("smtp.resend.com", 465, timeout=10,
                           context=ssl.create_default_context()) as smtp:
         smtp.login("resend", os.environ["SMTP_PASSWORD"])
@@ -117,7 +130,7 @@ def confirm():
     nonce = secrets.token_hex(16)
     return HTMLResponse(page.replace("NONCE", nonce), headers={
         "Content-Security-Policy": f"default-src 'none'; script-src 'nonce-{nonce}'; "
-        "style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+        "img-src data:; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
     })
 
 
