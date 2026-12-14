@@ -34,6 +34,7 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
       final start = DateTime.now();
       await game.restore();
       if (!mounted) return;
+      if (webGuestMode) game.selectGuest();
       setState(() => progress = .22);
       game.cast = await game.load('sprites/pixel-roster-sample.png');
       if (!mounted) return;
@@ -205,11 +206,21 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
     ])),
   ]);
 
+  void showGuestInfo() {
+    popup(context, t('게스트 플레이', 'Guest play'), Text(t(
+      '전투 기록과 행동력은 이 브라우저에만 저장돼요. 기존 계정 기록과는 별개예요.',
+      'Your guest progress and energy are saved in this browser, separately from your account.',
+    )));
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: game,
-    builder: (_, __) => ready
-        ? _LoginGate(game, welcome, lobby) : Portrait(welcome),
+    builder: (_, __) {
+      if (!ready) return Portrait(welcome);
+      if (webGuestMode) return Portrait((w, h) => lobby(w, h, showGuestInfo));
+      return _LoginGate(game, welcome, lobby);
+    },
   );
 }
 

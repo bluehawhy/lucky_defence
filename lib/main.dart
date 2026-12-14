@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -21,6 +22,8 @@ part 'login.dart';
 part 'battle.dart';
 part 'field.dart';
 
+const webGuestMode = kIsWeb &&
+    bool.fromEnvironment('WEB_GUEST_MODE', defaultValue: true);
 const bg = Color(0xff100e29);
 const panel = Color(0xff251d38);
 const cream = Color(0xffffedce);
@@ -110,15 +113,24 @@ class GameData extends ChangeNotifier {
   }
 
   String _profile = '';
+
+  void selectGuest() {
+    _profile = 'ld.guest.';
+    _loadProgress((key) => prefs?.getInt('$_profile$key'));
+  }
+
   Future<void> selectProfile(int id) async {
     final p = await SharedPreferences.getInstance();
     prefs = p;
-    _energyTimer?.cancel();
     _profile = 'ld.$id.';
     // Keep existing local progress for the first account on this device.
     if (!p.containsKey('ld.owner')) await p.setInt('ld.owner', id);
-    int? read(String key) => p.getInt('$_profile$key') ??
-        (p.getInt('ld.owner') == id ? p.getInt(key) : null);
+    _loadProgress((key) => p.getInt('$_profile$key') ??
+        (p.getInt('ld.owner') == id ? p.getInt(key) : null));
+  }
+
+  void _loadProgress(int? Function(String) read) {
+    _energyTimer?.cancel();
     gold = read('lastGold') ?? 120;
     bestWave = read('wave') ?? 0;
     seconds = read('seconds') ?? 0;
