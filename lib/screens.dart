@@ -21,11 +21,7 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && game.started) {
-      game.syncMusic();
-    } else if (game.started) {
-      game.musicPlayer.pause();
-    }
+    game.setForeground(state == AppLifecycleState.resumed);
   }
 
   Future<void> load() async {
@@ -210,15 +206,11 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
   ]);
 
   @override
-  Widget build(BuildContext context) => Listener(
-    onPointerDown: (_) {
-      if (!game.started || game.musicPlayer.state != PlayerState.playing) {
-        game.started = true;
-        game.syncMusic();
-      }
-    },
-    child: ListenableBuilder(listenable: game,builder: (_,__) => ready
-        ? _LoginGate(game, welcome, lobby) : Portrait(welcome)));
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: game,
+    builder: (_, __) => ready
+        ? _LoginGate(game, welcome, lobby) : Portrait(welcome),
+  );
 }
 
 class SettingsPage extends StatelessWidget {

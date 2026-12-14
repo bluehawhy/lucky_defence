@@ -6,11 +6,11 @@ import 'package:http/http.dart' as http;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'audio_native.dart' if (dart.library.js_interop) 'audio_web.dart';
 import 'combat.dart';
 
 part 'units.dart';
@@ -51,13 +51,10 @@ class GameData extends ChangeNotifier {
   static const energyRecovery = Duration(minutes: 10);
 
   SharedPreferences? prefs;
-  final musicPlayer = AudioPlayer();
-  final effects = AudioPlayer();
-  final _mergePlayer = AudioPlayer();
-  final _celebrationPlayer = AudioPlayer();
+  final audio = GameAudio();
   Timer? _energyTimer;
   bool music = true, sound = true, vibration = true, high = true, english = false;
-  bool started = false, disposed = false;
+  bool _foreground = true, disposed = false;
   int bestWave = 0, seconds = 0, gold = 120, experience = 0, energy = maxEnergy;
   int _energyUpdatedAt = 0;
   late ui.Image atlas, board, cast;
@@ -94,6 +91,7 @@ class GameData extends ChangeNotifier {
       high = p.getBool('high') ?? true;
       english = p.getBool('english') ?? false;
     } catch (e) { debugPrint('Preferences: $e'); }
+    if (!disposed) audio.setMusic(music && _foreground);
   }
 
   String _profile = '';
@@ -193,14 +191,12 @@ class GameData extends ChangeNotifier {
 
   void setting(String key, bool value) {
     switch (key) {
-      case 'music': music = value; syncMusic();
+      case 'music':
+        music = value;
+        audio.setMusic(music && _foreground);
       case 'sound':
         sound = value;
-        if (!sound) {
-          for (final player in [effects, _mergePlayer, _celebrationPlayer]) {
-            unawaited(player.stop());
-          }
-        }
+        if (!sound) audio.stopEffects();
       case 'vibration': vibration = value;
       case 'english': english = value;
       case 'high': high = value;
@@ -210,33 +206,18 @@ class GameData extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> syncMusic() async {
-    try {
-      if (!music || !started) { await musicPlayer.pause(); return; }
-      if (musicPlayer.state == PlayerState.playing) return;
-      await musicPlayer.setReleaseMode(ReleaseMode.loop);
-      if (music && !disposed) await musicPlayer.play(AssetSource('audio/sky.wav'), volume: .36);
-    } catch (e) { debugPrint('Music: $e'); }
+  void setForeground(bool active) {
+    _foreground = active;
+    audio.setMusic(music && active);
+    if (!active) audio.stopEffects();
   }
 
   void tap({bool merge = false, bool celebrate = false}) {
+    if (sound && !disposed && _foreground) {
+      audio.play(merge ? 'merge' : 'chime');
+      if (celebrate) audio.play('celebrate');
+    }
     if (vibration) HapticFeedback.selectionClick();
-    if (!sound || disposed) return;
-    if (merge) {
-      unawaited(_playEffect(_mergePlayer, 'merge'));
-    } else {
-      unawaited(_playEffect(effects, 'chime'));
-    }
-    if (celebrate) unawaited(_playEffect(_celebrationPlayer, 'celebrate'));
-  }
-
-  Future<void> _playEffect(AudioPlayer player, String name) async {
-    try {
-      if (player.state == PlayerState.playing) await player.stop();
-      if (sound && !disposed) await player.play(AssetSource('audio/$name.wav'), volume: .55);
-    } catch (e) {
-      debugPrint('SFX $name: $e');
-    }
   }
 
   @override
@@ -244,10 +225,7 @@ class GameData extends ChangeNotifier {
     disposed = true;
     _energyTimer?.cancel();
     for (final image in _images.values) { image.dispose(); }
-    effects.dispose();
-    _mergePlayer.dispose();
-    _celebrationPlayer.dispose();
-    musicPlayer.dispose();
+    audio.dispose();
     super.dispose();
   }
 }
