@@ -11,6 +11,7 @@ import 'music.dart';
 external _AudioSession? get _audioSession;
 
 extension type _AudioSession(JSObject _) implements JSObject {
+  external String get type;
   external set type(String value);
 }
 
@@ -31,6 +32,7 @@ class GameAudio {
     setForeground(event.type != 'pagehide' && !web.document.hidden);
   }).toJS;
   web.AudioContext? _context;
+  String? _previousSessionType;
   web.AudioBufferSourceNode? _music;
   bool _enabled = false, _activated = false, _disposed = false;
   bool _foreground = !web.document.hidden;
@@ -66,7 +68,6 @@ class GameAudio {
     _prepare();
     final context = _context;
     if (!_activated || context == null || context.state == 'closed') return;
-    if (_enabled) _setSession('playback');
     if (context.state != 'running') unawaited(_resume(context));
     _checkClock(context);
     _syncMusic();
@@ -115,6 +116,7 @@ class GameAudio {
   }
 
   void _prepare() {
+    _useAmbientSession();
     try {
       final context = _context ??= web.AudioContext(
         web.AudioContextOptions(latencyHint: 'interactive'.toJS),
@@ -164,7 +166,7 @@ class GameAudio {
     }
     final context = _context;
     if (context == null) return;
-    if (_enabled && _unlockNeeded) _setSession('playback');
+    if (_unlockNeeded) _useAmbientSession();
     // Call resume inside the gesture itself, before awaiting any asset work.
     if (context.state != 'running') unawaited(_resume(context));
     if (_unlockNeeded) {
@@ -235,9 +237,14 @@ class GameAudio {
     _syncMusic();
   }
 
-  void _setSession(String type) {
+  // Music and effects share one session. Keep it mixable even when the
+  // music is paused, muted, or reconnected after a browser interruption.
+  void _useAmbientSession() {
     try {
-      _audioSession?.type = type;
+      final session = _audioSession;
+      if (session == null || session.type == 'ambient') return;
+      _previousSessionType ??= session.type;
+      session.type = 'ambient';
     } catch (e) {
       debugPrint('Audio session: $e');
     }
@@ -249,7 +256,6 @@ class GameAudio {
     _pausedTrack = _playing;
     _offset = _context!.currentTime - _startedAt;
     source.stop();
-    _setSession('auto');
     _music = null;
     _playing = null;
     _musicGain = null;
@@ -272,8 +278,6 @@ class GameAudio {
       gain.setValueAtTime(level, now);
       gain.linearRampToValueAtTime(0, now + .4);
       old.stop(now + .4);
-    } else {
-      _setSession('playback');
     }
     _music = _start(buffer, loop: true);
     _playing = _track;
@@ -302,8 +306,16 @@ class GameAudio {
     for (final event in _gestures) {
       web.window.removeEventListener(event, _gesture, true.toJS);
     }
-    if (_music != null) _setSession('auto');
     _context?.close();
+    try {
+      final previous = _previousSessionType;
+      final session = _audioSession;
+      if (previous != null && session != null && session.type == 'ambient') {
+        session.type = previous;
+      }
+    } catch (e) {
+      debugPrint('Audio session restore: $e');
+    }
     _buffers.clear();
     _effects.clear();
   }
