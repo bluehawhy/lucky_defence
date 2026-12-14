@@ -33,6 +33,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   Timer? timer;
   int coins = 120, wave = 1, kills = 0;
   static const int enemyLimit = 100;
+  static const int allyLimit = 40;
   int selectedDefenderIndex = -1;
   int spawned = 0, spawnTicks = 0;
   final heroClock = AttackClock();
@@ -99,9 +100,13 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   Offset _randomAllyPosition() {
     var best = const Offset(.5,.46);
     double gap = -1;
-    for (int i=0;i<42;i++) {
-      final p = _clampToFriendlyZone(Offset(.19+random.nextDouble()*.62,.24+random.nextDouble()*.45));
+    // Sample inside the diamond so crowded summons don't cluster on the wall.
+    for (int i=0;i<96;i++) {
+      final u = random.nextDouble() - .5;
+      final v = random.nextDouble() - .5;
+      final p = Offset(.5 + (u-v)*.316, .464 + (u+v)*.237);
       var dist = (p-heroSpot).distance;
+      if (dist < .08) continue;
       for (final unit in defenders) { dist = math.min(dist,(unit.position-p).distance); }
       if (dist>gap) { best=p; gap=dist; }
       if (gap>.105) break;
@@ -224,8 +229,13 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   }
 
   void summon() {
-    if (coins < 20 || defenders.length >= 30 || lost || won) {
-      flash(coins < 20 ? t('골드가 부족합니다','Not enough gold') : t('최대 30기까지 배치할 수 있어요','Ally limit reached'));
+    if (lost || won) return;
+    if (defenders.length >= allyLimit) {
+      flash(t('최대 ${allyLimit}기까지 배치할 수 있어요','You can deploy up to $allyLimit allies'));
+      return;
+    }
+    if (coins < 20) {
+      flash(t('골드가 부족합니다','Not enough gold'));
       return;
     }
     setState(() {
@@ -403,7 +413,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     SizedBox(height:w*.114,child:frame(Row(children:[
       counter(w,const Rect.fromLTRB(54,839,82,865),t('적','Foes'),invaders.length,enemyLimit,red),
       const VerticalDivider(color:amber),
-      counter(w,const Rect.fromLTRB(307,838,343,864),t('아군','Allies'),defenders.length,30,cyan),
+      counter(w,const Rect.fromLTRB(307,838,343,864),t('아군','Allies'),defenders.length,allyLimit,cyan),
     ]),pad:8)),
   ]);
 
@@ -477,11 +487,13 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     return indexes;
   }
 
-  Widget portraitsBar(double w) => SizedBox(height:w*.165,child:frame(
+  Widget portraitsBar(double w) {
+    final order = _defenderListOrder;
+    return SizedBox(height:w*.165,child:frame(
     defenders.isEmpty ? Center(child:label(t('소환을 눌러 아군을 배치하세요','Tap Summon to deploy your allies'),w*.042))
     : ListView.builder(controller:strip,scrollDirection:Axis.horizontal,
       itemCount:defenders.length,itemBuilder:(_,listIndex){
-        final i = _defenderListOrder[listIndex];
+        final i = order[listIndex];
         final unit=defenders[i];
         final marked=selectedForCombine.contains(i);
         final name=unit.type.label(game);
@@ -498,6 +510,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
           ]),trim:marked ? amber : unit.rank.color,
             fill:marked ? const Color(0xff765331) : bg,pad:6)));
       }),pad:7));
+  }
 
   Widget commands(double w) => SizedBox(height:math.max(45.0,w*.106),child:Row(
     crossAxisAlignment:CrossAxisAlignment.stretch,children:[

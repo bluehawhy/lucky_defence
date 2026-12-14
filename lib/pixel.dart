@@ -33,24 +33,27 @@ Widget label(String s, [double size = 18, Color color = cream]) =>
     style: TextStyle(fontSize: size, color: color, height: 1.12,
       shadows: const [Shadow(color: Color(0xaa140d23), offset: Offset(0,1))])));
 
-Widget tile(ui.Image image, Rect src, {double? side, BoxFit fit = BoxFit.contain}) =>
+Widget tile(ui.Image image, Rect src, {double? side, BoxFit fit = BoxFit.contain,
+    FilterQuality quality = FilterQuality.low}) =>
     CustomPaint(size: side == null ? Size.infinite : Size.square(side),
-      painter: _Slice(image, src, fit));
+      painter: _Slice(image, src, fit, quality));
 
 class _Slice extends CustomPainter {
-  const _Slice(this.image, this.src, this.fit);
+  const _Slice(this.image, this.src, this.fit, this.quality);
   final ui.Image image;
   final Rect src;
   final BoxFit fit;
+  final FilterQuality quality;
   @override
   void paint(Canvas canvas, Size size) {
     final sizes = applyBoxFit(fit, src.size, size);
     canvas.drawImageRect(image, Alignment.center.inscribe(sizes.source, src),
       Alignment.center.inscribe(sizes.destination, Offset.zero & size),
-      Paint()..filterQuality = FilterQuality.low);
+      Paint()..filterQuality = quality);
   }
   @override
-  bool shouldRepaint(_Slice old) => old.image != image || old.src != src || old.fit != fit;
+  bool shouldRepaint(_Slice old) => old.image != image || old.src != src ||
+      old.fit != fit || old.quality != quality;
 }
 
 const enemyPortrait = Rect.fromLTRB(1675,140,2120,620);

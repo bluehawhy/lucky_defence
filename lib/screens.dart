@@ -81,7 +81,7 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
 
   Widget welcome(double w, double h) => Stack(fit: StackFit.expand, children: [
     if (illustrated) ...[
-      tile(game.atlas, const Rect.fromLTRB(313,6,431,52),fit:BoxFit.cover),
+      CustomPaint(painter: _StarField()),
       Positioned(left:0,right:0,top:(h-w*1.49)*.45,height:w*1.32,
         child:ShaderMask(blendMode:BlendMode.dstIn,
           shaderCallback:(r)=>const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
@@ -200,19 +200,39 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
     popup(context, t('닉네임 변경', 'Change nickname'), _NicknameEditor(game));
   });
 
+  Widget lobbyTitle(double w, double h) {
+    // Keep the complete title and its original sky above the campfire party.
+    const sky = Rect.fromLTRB(5, 5, 507, 265);
+    final width = math.min(w, (h - w * 1.14) * sky.size.aspectRatio);
+    final top = w * .15 + math.max(0.0, h - w * 2.02) / 2;
+    Widget art = tile(game.atlas, sky, quality: FilterQuality.none);
+    if (width < w) {
+      // Only blend the sky margins. The lettering spans x=70..450.
+      art = ShaderMask(blendMode: BlendMode.dstIn,
+        shaderCallback: (r) => const LinearGradient(
+          colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
+          stops: [0, .10, .90, 1]).createShader(r),
+        child: art);
+    }
+    return Positioned(top: top, left: (w - width) / 2, width: width,
+      height: width / sky.size.aspectRatio,
+      child: ShaderMask(blendMode: BlendMode.dstIn,
+        shaderCallback: (r) => const LinearGradient(
+          begin: Alignment.topCenter, end: Alignment.bottomCenter,
+          colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
+          stops: [0, .065, .89, 1]).createShader(r),
+        child: art));
+  }
+
   Widget lobby() => Portrait((w, h) => Column(children: [
     Expanded(child: Stack(fit: StackFit.expand, children: [
-      tile(game.atlas,const Rect.fromLTRB(313,6,431,52),fit:BoxFit.cover),
+      CustomPaint(painter: _StarField()),
       Positioned(bottom:0,left:0,right:0,height:w*.88,
         child:ShaderMask(blendMode:BlendMode.dstIn,
           shaderCallback:(r)=>const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
             colors:[Colors.transparent,Colors.white],stops:[0,.12]).createShader(r),
           child:tile(game.atlas,const Rect.fromLTRB(518,91,1018,489),fit:BoxFit.fill))),
-      if(h>w*1.76) Positioned(top:w*.18,left:0,right:0,height:h-w*1.63,
-        child:Center(child:AspectRatio(aspectRatio:1.84,child:ShaderMask(blendMode:BlendMode.dstIn,
-          shaderCallback:(r)=>const RadialGradient(radius:.66,colors:[Colors.white,Colors.white,Colors.transparent],
-            stops:[0,.71,1]).createShader(r),
-          child:tile(game.atlas,const Rect.fromLTRB(67,20,454,239),fit:BoxFit.contain))))),
+      lobbyTitle(w, h),
       Positioned(top: w*.014,left: w*.02,right: w*.02,height: w*.15,
         child: Row(children: [
           Expanded(flex: 5,child: frame(Row(children: [

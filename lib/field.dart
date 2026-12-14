@@ -63,7 +63,8 @@ class FieldPainter extends CustomPainter {
     final w=size.width;
     final heroAt=heroSpot*w;
     final phase=motion.value;
-    final extent = w * (allies.length>18 ? .083 : allies.length>10 ? .096 : .115);
+    final extent = w * (allies.length > 30 ? .072
+        : allies.length > 18 ? .083 : allies.length > 10 ? .096 : .115);
     if (selected>=0 && selected<allies.length) {
       final unit=allies[selected];
       c.drawCircle(unit.position*w,unit.range*w,ink..color=cyan.withValues(alpha:.09));
