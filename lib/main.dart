@@ -22,6 +22,7 @@ part 'login.dart';
 part 'rankings.dart';
 part 'battle.dart';
 part 'field.dart';
+part 'formation.dart';
 
 const allowGuest = !kIsWeb ||
     bool.fromEnvironment('WEB_GUEST_MODE', defaultValue: true);

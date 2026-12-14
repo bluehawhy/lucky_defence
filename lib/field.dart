@@ -63,8 +63,7 @@ class FieldPainter extends CustomPainter {
     final w=size.width;
     final heroAt=heroSpot*w;
     final phase=motion.value;
-    final extent = w * (allies.length > 30 ? .072
-        : allies.length > 18 ? .083 : allies.length > 10 ? .096 : .115);
+    final extent = w * _allyExtent(allies.length);
     if (selected>=0 && selected<allies.length) {
       final unit=allies[selected];
       c.drawCircle(unit.position*w,unit.range*w,ink..color=cyan.withValues(alpha:.09));
@@ -100,7 +99,7 @@ class FieldPainter extends CustomPainter {
       final at=unit.position*w;
       if(marked.contains(i)||i==selected) {
         c.drawOval(Rect.fromCenter(center:at+Offset(0,extent*.29),width:extent*.91,height:extent*.37),
-          Paint()..color=(marked.contains(i)?amber:cyan)..style=PaintingStyle.stroke..strokeWidth=2);
+          Paint()..color=(i==selected?cyan:amber)..style=PaintingStyle.stroke..strokeWidth=2);
       }
       final image = game.character(unit.type.spriteId);
       sprite(c, image, imageBounds(image), at, extent, flip: at.dx<w*.5);

@@ -57,7 +57,8 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   Defender? celebratedUnit;
   Defender? mergingUnit;
   String tip = '';
-  int drag = -1;
+  Defender? _dragging;
+  Offset _grabOffset = Offset.zero;
   bool modal = false;
   double side = 1;
   final random = math.Random();
@@ -93,7 +94,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed && active && !paused) {
-      setState(() => paused = true);
+      setState(() { paused = true; _dragging = null; });
     }
   }
 
@@ -124,15 +125,6 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     });
   }
 
-  Offset _clampToFriendlyZone(Offset p) {
-    const center = Offset(.5,.464);
-    final d = p - center;
-    final length = d.dx.abs()/.316 + d.dy.abs()/.237;
-    final inside = center + d / math.max(1.0,length);
-    if ((inside - heroSpot).distance < .08) return Offset(inside.dx, heroSpot.dy+.08);
-    return inside;
-  }
-
   Offset _randomAllyPosition() {
     var best = const Offset(.5,.46);
     double gap = -1;
@@ -140,9 +132,9 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     for (int i=0;i<96;i++) {
       final u = random.nextDouble() - .5;
       final v = random.nextDouble() - .5;
-      final p = Offset(.5 + (u-v)*.316, .464 + (u+v)*.237);
+      final p = _yardCenter + Offset((u-v)*_yardWidth, (u+v)*_yardHeight);
       var dist = (p-heroSpot).distance;
-      if (dist < .08) continue;
+      if (dist < _heroClearance) continue;
       for (final unit in defenders) { dist = math.min(dist,(unit.position-p).distance); }
       if (dist>gap) { best=p; gap=dist; }
       if (gap>.105) break;
@@ -152,13 +144,37 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
 
   int unitAt(Offset p) {
     int hit = -1;
-    double limit = math.max(18.0/side,.048);
+    double limit = math.max(18.0/side, _allyExtent(defenders.length)/2);
     for (int i=0;i<defenders.length;i++) {
       final d = (p/side - defenders[i].position).distance;
       if (d<limit) { limit=d; hit=i; }
     }
     return hit;
   }
+
+  void _grabSelected(DragDownDetails details) {
+    _dragging = null;
+    final i = selectedDefenderIndex;
+    if (i < 0 || !active || paused || modal) return;
+    final point = details.localPosition / side;
+    final unit = defenders[i];
+    final offset = unit.position - point;
+    // In the shared part of two sprites the already selected unit wins.
+    if (offset.distance > _allyExtent(defenders.length) / 2 &&
+        ((point - heroSpot).distance < .061 || unitAt(details.localPosition) != i)) return;
+    _dragging = unit;
+    _grabOffset = offset;
+  }
+
+  void _moveSelected(Offset point) {
+    final i = selectedDefenderIndex;
+    if (_dragging == null || i < 0 || !identical(_dragging, defenders[i]) ||
+        !active || paused || modal) return;
+    setState(() {
+      _separateAllies(defenders, drag: (index: i, target: point / side + _grabOffset));
+    });
+  }
+
   Offset _enemyPosition(Invader enemy) => onRoad(enemy.progress);
   double _mapDistance(Offset a, Offset b) => (a-b).distance;
 
@@ -253,6 +269,8 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   }
 
   void _onAllyAdded(Defender unit, {required bool merged}) {
+    _dragging = null;
+    _settleAfterPlacement(defenders);
     final celebrate = unit.rank.index >= Rank.hidden.index;
     game.tap(merge: merged, celebrate: celebrate);
     if (merged) mergingUnit = unit;
@@ -322,6 +340,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
 
   void select(int i) {
     setState(() {
+      _dragging = null;
       selectedDefenderIndex = i;
       if (selectedForCombine.remove(i)) return;
       if (selectedForCombine.length == 3) selectedForCombine.clear();
@@ -371,7 +390,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
 
   void pause() {
     if (paused) game.audio.resumeBattle();
-    setState(() { paused = !paused; drag = -1; });
+    setState(() { paused = !paused; _dragging = null; });
   }
 
   Widget overlay() => ColoredBox(color: const Color(0xb309051b),
@@ -457,16 +476,11 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       if ((point/side-heroSpot).distance<.061) { info(); return; }
       setState(() => selectedDefenderIndex=unitAt(point));
     },
-    onPanStart:(details) {
-      drag = unitAt(details.localPosition);
-      if (drag>=0) setState(()=>selectedDefenderIndex=drag);
-    },
-    onPanUpdate:(details){
-      if (drag<0 || drag>=defenders.length) return;
-      setState(()=>defenders[drag].position=_clampToFriendlyZone(details.localPosition/side));
-    },
-    onPanEnd:(_)=>drag=-1,
-    onPanCancel:()=>drag=-1,
+    onPanDown: _grabSelected,
+    onPanStart: (details) => _moveSelected(details.localPosition),
+    onPanUpdate: (details) => _moveSelected(details.localPosition),
+    onPanEnd: (_) => _dragging = null,
+    onPanCancel: () => _dragging = null,
     child:Stack(fit:StackFit.expand,children:[
       RepaintBoundary(child:RawImage(image:game.board,fit:BoxFit.fill,
         filterQuality:FilterQuality.medium)),
@@ -564,7 +578,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       return canCombine ? t('조합 가능  3 / 3  ·  다음 등급 무작위 소환','Merge ready  3 / 3')
         : t('조합 선택  ${selectedForCombine.length} / 3  ·  같은 종류와 등급','Merge  ${selectedForCombine.length} / 3  ·  Match type and rank');
     }
-    if (selectedDefenderIndex < 0) return t('영웅 터치 · 아군 드래그 이동','Tap hero · Drag allies to move');
+    if (selectedDefenderIndex < 0) return t('아군을 선택한 뒤 드래그하세요','Tap an ally, then drag it');
     final unit = defenders[selectedDefenderIndex];
     final damage = unit.attack.label(game, upgrades: upgradeLevels[unit.weapon.index]);
     return '${rankName(game,unit.rank)} ${unit.type.label(game)}   ${t('공격','ATK')} $damage   ${t('사거리','Range')} ${(unit.range*100).round()}%';
