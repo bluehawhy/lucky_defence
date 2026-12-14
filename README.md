@@ -1,6 +1,6 @@
 # 운명 방어대
 
-Flutter로 만든 세로형 픽셀 디펜스 게임입니다. [화면 시안](design/samples/pixel-fantasy-concept.webp) · [캐릭터 가이드](docs/PIXEL_WORLD.md) · [50웨이브와 유닛별 전투 수치](docs/combat-stats.md)
+Flutter로 만든 세로형 픽셀 디펜스 게임입니다. [화면 시안](design/samples/pixel-fantasy-concept.webp) · [캐릭터 가이드](docs/PIXEL_WORLD.md) · [50웨이브와 유닛별 전투 수치](docs/combat-stats.md) · [DB 구조와 저장 범위](docs/database-schema.md)
 
 ## 화면과 조작
 
