@@ -119,9 +119,20 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
     );
   }
 
-  void guide({bool summon = false}) {
+  void showRank() {
     game.tap();
-    popup(context, summon ? t('소환','Summon') : t('유닛 도감','Collection'),
+    popup(context, t('랭크', 'Rank'), Column(mainAxisSize: MainAxisSize.min, children: [
+      tile(game.atlas, const Rect.fromLTRB(557,505,599,541), side: 48),
+      const SizedBox(height: 12),
+      Text(t('아이디별 순위를 준비 중이에요.', 'Player ID rankings are coming soon.'),
+          textAlign: TextAlign.center),
+      const SizedBox(height: 12),
+    ]));
+  }
+
+  void summonGuide() {
+    game.tap();
+    popup(context, t('소환','Summon'),
       Column(children: [
         Text(t('전투 중 20골드로 아군 1기를 소환합니다. 같은 종류·등급 3기를 조합하면 다음 등급 1기가 무작위로 나옵니다.',
           'Summon one ally for 20 gold in battle. Merge three identical allies of the same rank for a random ally one rank higher.')),
@@ -134,22 +145,49 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
           label('${rankName(game, rank)}  ${rank.chance}  ·  ${game.t("각", "each")} ${rank.individualChance}', 18, rank.color),
           for (final unit in rank.units) _unitEntry(rank, unit),
         ],
-        if (summon) SizedBox(height: 55, child: button(t('생존 전투 시작','Start battle'), () {
+        SizedBox(height: 55, child: button(t('생존 전투 시작','Start battle'), () {
           Navigator.pop(context);
           startBattle();
-        }, gold: true))
-        else ...[
-          const Divider(), label(t('고정 영웅 22종','22 heroes'), 22, amber),
-          Text(t('전투 시작 시 한 명이 12시에 배치됩니다. 소환 및 조합 대상에서 제외됩니다.',
-              'One hero guards the north at the start. Heroes cannot be summoned or merged.')),
-          for (final hero in heroes) ListTile(
-            leading: characterTile(game.character(hero.spriteId), side: 45),
-            title: Text(heroName(game,hero)), subtitle: Text("${heroAttackLabel(game, hero)}\n${ability(game,hero)}")),
-        ]
+        }, gold: true)),
       ]));
   }
 
-  Widget lobby(double w, double h, VoidCallback account) => Column(children: [
+  void showHeroes() {
+    game.tap();
+    popup(context, t('영웅 ${heroes.length}종', '${heroes.length} heroes'), Column(children: [
+      Text(t('전투 시작 시 한 명이 12시에 배치됩니다. 소환 및 조합 대상에서 제외됩니다.',
+          'One hero guards the north at the start. Heroes cannot be summoned or merged.')),
+      for (final hero in heroes) ListTile(
+        leading: characterTile(game.character(hero.spriteId), side: 45),
+        title: Text(heroName(game,hero)),
+        subtitle: Text('${heroAttackLabel(game, hero)}\n${ability(game,hero)}')),
+    ]));
+  }
+
+  Widget heroBanner() {
+    final title = t('영웅 ${heroes.length}종 능력 보기', 'Explore all ${heroes.length} heroes');
+    return SizedBox(height: 54, width: 530, child: press(title, showHeroes,
+      DecoratedBox(decoration: const BoxDecoration(
+        gradient: LinearGradient(colors: [Color(0xff182758), Color(0xff492569), Color(0xff25204d)]),
+        border: Border(top: BorderSide(color: Color(0xff8262b3), width: 2)),
+      ), child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Row(children: [
+          label(t('광고', 'AD'), 12, const Color(0xffdac8f7)),
+          const SizedBox(width: 8),
+          for (final hero in heroes.take(2))
+            characterTile(game.character(hero.spriteId), side: 42),
+          const SizedBox(width: 6),
+          Expanded(child: label(title, 18, amber)),
+          const Icon(Icons.chevron_right, color: amber),
+        ])))));
+  }
+
+  void editNickname() {
+    game.tap();
+    popup(context, t('닉네임 변경', 'Change nickname'), _NicknameEditor(game));
+  }
+
+  Widget lobby(VoidCallback account) => Portrait((w, h) => Column(children: [
     Expanded(child: Stack(fit: StackFit.expand, children: [
       tile(game.atlas,const Rect.fromLTRB(313,6,431,52),fit:BoxFit.cover),
       Positioned(bottom:0,left:0,right:0,height:w*.88,
@@ -164,15 +202,22 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
           child:tile(game.atlas,const Rect.fromLTRB(67,20,454,239),fit:BoxFit.contain))))),
       Positioned(top: w*.014,left: w*.02,right: w*.02,height: w*.15,
         child: Row(children: [
-          Expanded(flex: 5,child: press(t('계정','Account'),account,frame(Row(children: [
-            tile(game.atlas,const Rect.fromLTRB(530,12,610,90),side:w*.105),
+          Expanded(flex: 5,child: frame(Row(children: [
+            press(t('계정','Account'),account,
+              tile(game.atlas,const Rect.fromLTRB(530,12,610,90),side:w*.105)),
             const SizedBox(width: 5),
-            Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Flexible(child: label('${t('수호대장','Captain')}  LV. ${game.level}', w*.04)),
+            Expanded(child: press(t('${game.nickname} 닉네임 변경','Edit nickname: ${game.nickname}'),
+              editNickname, Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Flexible(child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                Flexible(child: Text(game.nickname, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: cream, fontSize: w*.04, height: 1.12))),
+                Icon(Icons.edit, size: w*.032, color: amber),
+                label(' LV. ${game.level}', w*.034),
+              ])),
               Flexible(child: label('${t('경험치','EXP')} ${game.levelProgress} / ${game.levelProgressMax}',w*.028,amber)),
               SizedBox(height:w*.017,width:double.infinity,child:meter(game.levelProgressRatio,cyan)),
-            ])),
-          ]),pad:7))),
+            ]))),
+          ]),pad:7)),
           SizedBox(width:w*.03),
           Expanded(flex: 4, child: Tooltip(message: t('행동력은 10분마다 1개 회복됩니다. 전투 시작마다 1개를 사용합니다.',
               'One energy recovers every 10 minutes. Starting a battle uses one.'),
@@ -199,12 +244,12 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
         '생존 전투 시작','Start battle',startBattle,gold:true,icon:Icons.shield)),
       SizedBox(height:w*.012),
       SizedBox(height:w*.143,child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        Expanded(child:artButton(game,const Rect.fromLTRB(530,678,762,749),'유닛 도감','Collection',()=>guide(),icon:Icons.menu_book)),
+        Expanded(child:button(t('랭크','Rank'),showRank,icon:Icons.emoji_events,size:w*.055)),
         SizedBox(width:w*.02),
-        Expanded(child:artButton(game,const Rect.fromLTRB(773,678,1004,749),'소환','Summon',()=>guide(summon:true),icon:Icons.casino)),
+        Expanded(child:artButton(game,const Rect.fromLTRB(773,678,1004,749),'소환','Summon',summonGuide,icon:Icons.casino)),
       ])),
     ])),
-  ]);
+  ]), footer: heroBanner());
 
   void showGuestInfo() {
     popup(context, t('게스트 플레이', 'Guest play'), Text(t(
@@ -218,10 +263,80 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
     listenable: game,
     builder: (_, __) {
       if (!ready) return Portrait(welcome);
-      if (webGuestMode) return Portrait((w, h) => lobby(w, h, showGuestInfo));
+      if (webGuestMode) return lobby(showGuestInfo);
       return _LoginGate(game, welcome, lobby);
     },
   );
+}
+
+class _NicknameEditor extends StatefulWidget {
+  const _NicknameEditor(this.game);
+  final GameData game;
+
+  @override
+  State<_NicknameEditor> createState() => _NicknameEditorState();
+}
+
+class _NicknameEditorState extends State<_NicknameEditor> {
+  late final input = TextEditingController(text: widget.game.nickname)
+    ..selection = TextSelection(baseOffset: 0, extentOffset: widget.game.nickname.length);
+  bool saving = false;
+  String? error;
+
+  @override
+  void dispose() {
+    input.dispose();
+    super.dispose();
+  }
+
+  Future<void> save() async {
+    if (saving) return;
+    final game = widget.game;
+    if (input.text.trim().isEmpty) {
+      setState(() => error = game.t('닉네임을 입력해 주세요.', 'Enter a nickname.'));
+      return;
+    }
+    setState(() => saving = true);
+    final saved = await game.saveNickname(input.text);
+    if (!mounted) return;
+    if (saved) {
+      if (ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context);
+    } else {
+      setState(() {
+        saving = false;
+        error = game.t('이 기기에 저장할 수 없어요. 다시 시도해 주세요.', 'Could not save on this device. Try again.');
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.game.t;
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      TextField(
+        controller: input,
+        autofocus: true,
+        readOnly: saving,
+        maxLength: 12,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => save(),
+        onChanged: (_) {
+          if (error != null) setState(() => error = null);
+        },
+        decoration: InputDecoration(
+          labelText: t('닉네임', 'Nickname'),
+          helperText: t('이 기기에만 저장됩니다.', 'Saved on this device only.'),
+          errorText: error,
+          errorMaxLines: 2,
+          border: const OutlineInputBorder(),
+        ),
+      ),
+      const SizedBox(height: 12),
+      SizedBox(height: 48, width: double.infinity, child: saving
+          ? const Center(child: CircularProgressIndicator(color: amber))
+          : button(t('저장', 'Save'), save, gold: true)),
+    ]);
+  }
 }
 
 class SettingsPage extends StatelessWidget {

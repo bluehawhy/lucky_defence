@@ -4,7 +4,7 @@ class _LoginGate extends StatefulWidget {
   const _LoginGate(this.game, this.background, this.lobby);
   final GameData game;
   final Widget Function(double, double) background;
-  final Widget Function(double, double, VoidCallback) lobby;
+  final Widget Function(VoidCallback) lobby;
 
   @override
   State<_LoginGate> createState() => _LoginState();
@@ -143,7 +143,7 @@ class _LoginState extends State<_LoginGate> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    if (account != null) return Portrait((w,h) => widget.lobby(w,h,showAccount));
+    if (account != null) return widget.lobby(showAccount);
     final pending = device != null;
     final waiting = restoring || device != null;
     return Portrait((w,h) => Stack(fit: StackFit.expand, children: [

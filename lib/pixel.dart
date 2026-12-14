@@ -1,18 +1,31 @@
 part of 'main.dart';
 
 class Portrait extends StatelessWidget {
-  const Portrait(this.body, {super.key});
+  const Portrait(this.body, {this.footer, super.key});
   final Widget Function(double w, double h) body;
+  final Widget? footer;
+
+  Widget viewport(BuildContext context, BoxConstraints box) {
+    final maxWidth = footer == null
+        ? math.max(315.0, box.maxHeight * .69)
+        : math.max(280.0, box.maxHeight / 1.49);
+    final w = math.min(530.0, math.min(box.maxWidth, maxWidth));
+    final h = math.min(w * 2.24, math.max(box.maxHeight, w * 1.49));
+    return Center(child: SingleChildScrollView(
+      child: SizedBox(width: w, height: h, child: body(w, h)),
+    ));
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(body: SafeArea(
-    child: LayoutBuilder(builder: (context, box) {
-      final w = math.min(530.0, math.min(box.maxWidth, math.max(315.0, box.maxHeight * .69)));
-      final h = math.min(w * 2.24, math.max(box.maxHeight, w * 1.49));
-      return Center(child: SingleChildScrollView(
-        child: SizedBox(width: w, height: h, child: body(w, h)),
-      ));
-    }),
-  ));
+  Widget build(BuildContext context) {
+    final content = LayoutBuilder(builder: viewport);
+    return Scaffold(body: SafeArea(
+      child: footer == null ? content : Column(children: [
+        Expanded(child: content),
+        footer!,
+      ]),
+    ));
+  }
 }
 
 Widget label(String s, [double size = 18, Color color = cream]) =>

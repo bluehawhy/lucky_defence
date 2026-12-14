@@ -113,6 +113,24 @@ class GameData extends ChangeNotifier {
   }
 
   String _profile = '';
+  String? _nickname;
+  String get nickname => _nickname ?? t('수호대장', 'Captain');
+
+  Future<bool> saveNickname(String value) async {
+    final name = value.trim();
+    final profile = _profile;
+    final storage = prefs;
+    if (name.isEmpty || profile.isEmpty || storage == null || disposed) return false;
+    try {
+      final saved = await storage.setString('${profile}nickname', name);
+      if (!saved || disposed || profile != _profile) return false;
+      _nickname = name;
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
 
   void selectGuest() {
     _profile = 'ld.guest.';
@@ -131,6 +149,7 @@ class GameData extends ChangeNotifier {
 
   void _loadProgress(int? Function(String) read) {
     _energyTimer?.cancel();
+    _nickname = prefs?.getString('${_profile}nickname');
     gold = read('lastGold') ?? 120;
     bestWave = read('wave') ?? 0;
     seconds = read('seconds') ?? 0;
