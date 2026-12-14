@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100e29">
+  <meta name="referrer" content="no-referrer">
+  <title>개인정보 처리방침 · 운명 방어대</title>
+  <link rel="icon" href="favicon.png">
+  <style>
+    @font-face{font-family:DoHyeon;src:url("assets/assets/fonts/DoHyeon-Regular.ttf") format("truetype");font-display:swap}
+    :root{color-scheme:dark;--gold:#ffce69;--ink:#100e29;--aqua:#56eee1;--cream:#fff0d5}
+    *{box-sizing:border-box}
+    body{margin:0;color:var(--cream);background-color:var(--ink);
+      background-image:radial-gradient(1px 1px at 17px 13px,#edd1ff 85%,transparent),radial-gradient(1.5px 1.5px at 29px 46px,#98afff 80%,transparent),radial-gradient(ellipse at 50% 0,#3f2977,transparent 74%);
+      background-size:91px 113px,157px 129px,100% 100%;background-attachment:fixed;
+      padding:calc(18px + env(safe-area-inset-top)) 18px calc(32px + env(safe-area-inset-bottom));font:16px/1.65 system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+    main{max-width:690px;margin:auto}
+    nav,header,footer,h2{display:flex;align-items:center}
+    nav{justify-content:space-between;margin:0 0 18px}
+    a{color:var(--aqua);text-underline-offset:4px}
+    a:focus-visible{outline:3px solid white;outline-offset:5px}
+    nav a,footer a,h1,h2,.brand,aside{font-family:DoHyeon,system-ui,sans-serif;font-weight:400}
+    nav a,footer a{text-decoration:none}
+    nav a{display:flex;align-items:center;min-height:42px;gap:8px;color:var(--cream)}
+    nav img{width:34px;image-rendering:pixelated;border:2px solid #9e85e9}
+    #lang{font-size:15px;color:var(--gold);padding:0 14px;background:#251d38;border:2px solid #b5834e;box-shadow:0 3px #09051b}
+    article{background:#251d38;border:3px solid var(--gold);box-shadow:0 0 0 3px #09051b,inset 0 0 0 3px #85534b;position:relative;padding:5px}
+    article:before,article:after{position:absolute;content:"";width:12px;height:12px;border:3px solid #251d38;background:#ffe8a4;top:-5px}
+    article:before{left:-5px}article:after{right:-5px}
+    header{background:linear-gradient(115deg,#111035,#362358 63%,#141035);gap:clamp(10px,3vw,24px);padding:22px clamp(12px,4vw,32px);border-bottom:2px solid #896481}
+    header img{width:clamp(65px,19vw,108px);image-rendering:pixelated;filter:drop-shadow(0 4px #110a24)}
+    h1{font-size:clamp(23px,6.6vw,38px);line-height:1.14;color:var(--gold);text-shadow:0 3px #120a25;margin:5px 0 7px}
+    .brand{color:var(--aqua);font-size:16px}
+    #date{color:#cfbfea;font-size:13px}
+    #content{padding:clamp(15px,4vw,32px)}
+    aside{padding:14px 17px;border-left:4px solid var(--aqua);background:#17132f;font-size:19px;line-height:1.5}
+    h2{margin:0 0 10px;gap:12px;font-size:22px;line-height:1.25;color:var(--gold)}
+    h2 span{font-size:17px;color:var(--aqua)}
+    section{padding:25px 0;border-bottom:1px solid #594465}
+    p{margin:10px 0 0}
+    address{font-style:normal;text-align:center;padding:20px 8px;background:#17132f;margin-top:22px}
+    address a{display:inline-block;margin-top:4px}
+    footer{justify-content:center;margin:24px auto}
+    footer a{background:#ffc451;color:#1f1234;border:3px solid #ffe6a1;box-shadow:0 4px #ae582f,0 7px #0d0821;padding:7px 32px;font-size:20px}
+    @media(max-width:380px){body{padding-inline:12px}#content{padding:12px}header{padding:14px 8px}header img{width:52px}}
+  </style>
+</head>
+<body>
+<main>
+  <nav><a href="./"><img src="icons/Icon-192.png" alt=""><span id="back">운명 방어대</span></a><a id="lang" href="?lang=en" lang="en">English</a></nav>
+  <article>
+    <header><img src="assets/assets/sprites/characters/H08.webp" alt="">
+      <div><div class="brand" id="game">운명 방어대</div>
+        <h1 id="title">개인정보 처리방침</h1><div id="date"></div>
+      </div>
+    </header>
+    <div id="content"><noscript>이 페이지를 보려면 자바스크립트를 켜거나 게임 설정에서 개인정보를 선택하세요.</noscript></div>
+  </article>
+  <footer><a id="return" href="./">게임으로 돌아가기</a></footer>
+</main>
+<script>
+  const en = new URLSearchParams(location.search).get('lang') === 'en';
+  const byId = id => document.getElementById(id);
+  const add = (parent, tag, text) => {
+    const e = document.createElement(tag);
+    if (text) e.textContent = text;
+    parent.append(e);
+    return e;
+  };
+  const content = byId('content');
+  if (en) {
+    document.documentElement.lang = 'en';
+    byId('lang').href = '?lang=ko';
+    byId('lang').lang = 'ko';
+    byId('lang').textContent = '한국어';
+    byId('return').textContent = 'Back to game';
+  }
+  fetch('privacy.json').then(response => {
+    if (!response.ok) throw Error(response.status);
+    return response.json();
+  }).then(data => {
+    const copy = en ? data.en : data.ko;
+    document.title = copy.title + ' · ' + copy.game;
+    byId('title').textContent = copy.title;
+    byId('back').textContent = byId('game').textContent = copy.game;
+    byId('date').textContent = (en ? 'Updated ' : '최종 수정 ') + data.updated;
+    add(content, 'aside', copy.summary);
+    copy.sections.forEach(({title, body}, index) => {
+      const section = add(content, 'section');
+      const heading = add(section, 'h2');
+      add(heading, 'span', String(index + 1).padStart(2, '0'));
+      heading.append(title);
+      body.split('\n\n').forEach(line => add(section, 'p', line));
+    });
+    const address = add(content, 'address');
+    add(address, 'div', copy.contactTitle);
+    add(address, 'a', data.contact).href = 'mailto:' + data.contact;
+  }).catch(() => {
+    add(content, 'p', en ? 'Unable to load the policy. Please reload the page.' : '처리방침을 불러올 수 없습니다. 페이지를 새로고침해 주세요.');
+  });
+</script>
+</body>
+</html>

@@ -2,6 +2,10 @@
 
 Flutter로 만든 세로형 픽셀 디펜스 게임입니다. [화면 시안](design/samples/pixel-fantasy-concept.webp) · [캐릭터 가이드](docs/PIXEL_WORLD.md) · [50웨이브와 유닛별 전투 수치](docs/combat-stats.md) · [DB 구조와 저장 범위](docs/database-schema.md)
 
+## 개인정보 처리방침
+
+설정 → 개인정보에서 로그인 없이 모달을 열 수 있습니다. 웹 빌드에는 [독립 페이지](https://app.bluewaikiki.top/lucky_defence/privacy.html)도 포함됩니다. 게임과 웹 페이지는 [같은 한국어·영어 원문](web/privacy.json)을 사용합니다. 정책을 수정할 때는 두 언어와 개정일을 함께 변경하세요.
+
 ## 화면과 조작
 
 - 이메일 연동 없이도 게스트로 플레이할 수 있습니다. 웹 빌드에서 `--dart-define=WEB_GUEST_MODE=false`를 지정하면 입장 전 이메일 인증이 필요합니다.

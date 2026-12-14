@@ -403,12 +403,13 @@ class SettingsPage extends StatelessWidget {
       Padding(padding:EdgeInsets.symmetric(vertical:w*.014,horizontal:w*.045), child:SizedBox(
         height:w*.138,child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Expanded(child:artButton(game,const Rect.fromLTRB(540,1455,757,1525),'고객 지원','Help',() =>
-            popup(context,t('고객 지원','Help'),Text(t('아군을 누르면 사거리가 표시되고, 드래그하면 이동합니다.\n\n아래 목록에서 같은 종류와 등급의 아군 3기를 선택한 뒤 조합을 누르세요.\n\n배경 음악이 들리지 않으면 기기 음량과 브라우저의 소리 권한을 확인하세요.\n\n이메일을 연동하면 닉네임과 최고 기록이 계정에 저장됩니다.',
-              'Tap an ally to see range. Drag to move. Select three matching portraits of the same rank and tap Merge.\n\nCheck device volume and browser sound permissions for music. Link your email to sync your nickname and best run.'))),icon:Icons.headset)),
+            popup(context,t('고객 지원','Help'),Text(t('아군을 누르면 사거리가 표시되고, 드래그하면 이동합니다.\n\n아래 목록에서 같은 종류와 등급의 아군 3기를 선택한 뒤 조합을 누르세요.\n\n배경 음악이 들리지 않으면 기기 음량과 브라우저의 소리 권한을 확인하세요.\n\n이메일을 연동하면 닉네임과 최고 기록이 계정에 저장됩니다.\n\n글꼴  배달의민족 도현 · SIL OFL 1.1',
+              'Tap an ally to see range. Drag to move. Select three matching portraits of the same rank and tap Merge.\n\nCheck device volume and browser sound permissions for music. Link your email to sync your nickname and best run.\n\nFont  Do Hyeon · SIL OFL 1.1'))),icon:Icons.headset)),
           SizedBox(width:w*.022),
-          Expanded(child:artButton(game,const Rect.fromLTRB(768,1455,992,1525),'게임 정보','About',() =>
-            popup(context,t('게임 정보','About'),Text(t('운명 방어대\n\n하늘섬에서 50웨이브를 버티세요. 5웨이브마다 보스가 등장합니다. 적이 100기에 도달하면 패배합니다.\n\n글꼴  배달의민족 도현 · SIL OFL 1.1',
-              'Lucky Defense\n\nSurvive 50 waves. A boss arrives every fifth wave. Lose at 100 enemies.\n\nFont  Do Hyeon · SIL OFL 1.1'))),icon:Icons.info_outline)),
+          Expanded(child: button(t('개인정보', 'Privacy'), () {
+            game.tap();
+            _showPrivacy(context, game);
+          }, icon: Icons.lock_outline, size: w * .049)),
         ]))),
     ])));
 }

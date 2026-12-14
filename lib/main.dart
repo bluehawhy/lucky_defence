@@ -18,6 +18,7 @@ import 'music.dart';
 part 'units.dart';
 part 'pixel.dart';
 part 'screens.dart';
+part 'privacy.dart';
 part 'login.dart';
 part 'rankings.dart';
 part 'battle.dart';

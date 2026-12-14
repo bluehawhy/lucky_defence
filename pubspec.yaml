@@ -23,6 +23,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - web/privacy.json
     - assets/sprites/pixel-roster-sample.png
     - assets/backgrounds/pixel-battlefield.webp
     - assets/sprites/characters/

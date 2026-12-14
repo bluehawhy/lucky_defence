@@ -1,0 +1,76 @@
+{
+  "contact": "bluehawhy@gmail.com",
+  "updated": "2026.12.15",
+  "ko": {
+    "game": "운명 방어대",
+    "title": "개인정보 처리방침",
+    "summary": "이메일을 연동하지 않아도 전투를 즐길 수 있어요. 연동한 이메일 주소는 랭킹에 표시되지 않아요.",
+    "sections": [
+      {
+        "title": "기기에 저장하는 정보",
+        "body": "게스트 기록과 행동력, 골드, 경험치, 언어와 소리·진동 설정을 기기에 저장합니다. 이메일을 연동하면 닉네임과 기록, 행동력의 사본도 기기에 남습니다.\n\n브라우저의 사이트 데이터나 앱 데이터를 지우면 기기에서만 보관하던 기록을 잃을 수 있습니다. 저장을 차단하면 설정 유지와 로그인에 제한이 생길 수 있습니다."
+      },
+      {
+        "title": "이메일 연동과 계정 관리",
+        "body": "인증 메일을 보내고 계정을 확인하기 위해 이메일 주소를 받습니다. 인증하면 서버에 이메일 주소, 계정 번호, 인증 시각, 닉네임, 행동력과 회복 기준 시각, 최고 웨이브와 생존 시간을 저장해 기기 간에 동기화합니다.\n\n처음 연동하는 계정에 기록이 없으면 기존 게스트 기록이 반영될 수 있습니다. 연동하지 않으면 닉네임 변경, 랭킹 조회와 계정 동기화를 이용할 수 없습니다."
+      },
+      {
+        "title": "랭킹과 게임 내 배너",
+        "body": "이메일을 연동한 플레이어는 상위 100명의 순위, 닉네임, 플레이어 번호, 최고 웨이브와 생존 시간을 볼 수 있습니다. 이메일 주소와 행동력은 공개하지 않습니다. 닉네임에 실명이나 연락처를 넣지 마세요.\n\n현재 하단 배너는 게임 내 영웅을 소개합니다. 외부 광고 사업자에게 개인정보를 전달하지 않습니다."
+      },
+      {
+        "title": "인증 정보와 보안",
+        "body": "인증 링크는 15분간 한 번만 사용할 수 있습니다. 기기의 보안 저장소에 로그인 토큰을 보관하고, 서버에서는 토큰을 해시값으로 대조합니다. 인증된 세션은 최대 30일간 유효합니다.\n\n인증 메일의 반복 발송을 막기 위해 이메일 주소와 접속 IP를 각각 해시값으로 변환해 요청 시각, 횟수와 함께 저장합니다. 다음 인증 메일 요청 시 만료된 세션과 생성 후 1시간이 지난 발송 제한 기록을 삭제합니다."
+      },
+      {
+        "title": "인증 메일 발송 위탁과 국외 이전",
+        "body": "인증을 요청하면 메일 발송을 위해 수신 이메일 주소와 인증 링크가 포함된 본문을 암호화된 연결로 미국의 Resend 운영사 Plus Five Five, Inc.에 전송합니다. 발송사 문의는 support@resend.com으로 할 수 있습니다.\n\nResend의 일반 요금제에서는 메일과 발송 로그를 30일간 보관합니다. 이전을 원하지 않으면 인증 메일을 요청하지 않고 게스트로 이용할 수 있습니다. 이메일 연동 기능은 사용할 수 없습니다."
+      },
+      {
+        "title": "보관과 삭제",
+        "body": "계정과 최고 기록은 계정을 유지하는 동안 서버에 보관합니다. 계정을 삭제하면 연결된 로그인 세션과 게임 기록도 데이터베이스에서 함께 삭제됩니다. 설정에서 로그아웃하면 해당 기기의 로그인 세션만 종료됩니다."
+      },
+      {
+        "title": "내 정보 관리와 문의",
+        "body": "설정의 이메일 연동 메뉴에서 연동 주소를 확인하고 로그아웃할 수 있습니다. 닉네임은 메인 화면의 프로필에서 바꿀 수 있습니다.\n\n본인 또는 법정대리인은 아래 문의처로 열람, 정정, 삭제, 처리 정지나 동의 철회를 요청할 수 있습니다. 계정 삭제 요청은 연동한 이메일로 보내 주세요. 인증 링크나 로그인 토큰은 보내지 마세요."
+      }
+    ],
+    "contactTitle": "운명 방어대 개인정보 문의"
+  },
+  "en": {
+    "game": "Lucky Defense",
+    "title": "Privacy Policy",
+    "summary": "You can play as a guest. If you link an email address, it stays off the leaderboard.",
+    "sections": [
+      {
+        "title": "Data on your device",
+        "body": "Your device stores guest records, energy, gold, experience, language, sound and vibration settings. Linked accounts also cache a nickname, best run and energy.\n\nClearing app or browser site data can erase local progress. Blocking storage may prevent sign-in and saving preferences."
+      },
+      {
+        "title": "Linking an email",
+        "body": "We use your email to send a sign-in link and verify your account. The server stores your email, account number, verification time, nickname, energy and recovery time, best wave and survival time to sync your profile across devices.\n\nA new account without a record may inherit your guest progress. Changing a nickname, viewing ranks and syncing an account require email verification."
+      },
+      {
+        "title": "Leaderboard and in-game banner",
+        "body": "Linked players can see the top 100 ranks, nicknames, player numbers, best waves and survival times. Email and energy stay private. Keep personal details out of your nickname.\n\nThe banner promotes in-game heroes. It does not send personal information to external advertisers."
+      },
+      {
+        "title": "Sign-in and security",
+        "body": "A single-use link expires after 15 minutes. Your device stores the sign-in token in secure storage. The server verifies it against a hash. A verified session lasts up to 30 days.\n\nTo limit repeated requests, we store hashes of your email and IP address, request times and counts. The next sign-in email request clears expired sessions and rate-limit records at least one hour old."
+      },
+      {
+        "title": "Email delivery and transfers",
+        "body": "When you request a sign-in email, we send your address and the message containing your sign-in link over an encrypted connection to Resend, operated by Plus Five Five, Inc. in the United States. Contact the provider at support@resend.com.\n\nResend retains messages and logs for 30 days on standard plans. To avoid this transfer, play as a guest without requesting a sign-in email. Linked features will be unavailable."
+      },
+      {
+        "title": "Retention and deletion",
+        "body": "The server keeps your account and best record until account deletion. Deleting the account also removes associated sessions and game records from the database. Signing out only ends the session on that device."
+      },
+      {
+        "title": "Your choices and requests",
+        "body": "Check your linked email and sign out in Settings. Tap your profile on the home screen to edit your nickname.\n\nYou or your legal representative can request access, correction, deletion, restriction of processing or withdrawal of consent. To delete an account, write from its linked email. Never send sign-in links or tokens."
+      }
+    ],
+    "contactTitle": "Lucky Defense privacy contact"
+  }
+}
