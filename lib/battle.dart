@@ -600,15 +600,6 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
           SizedBox(width:inner,child:hud(inner)),
           Expanded(child:Stack(fit:StackFit.expand,children:[
             RepaintBoundary(child:CustomPaint(painter:_StarField())),
-            if(height-side > w*.29 && celebratedUnit == null)
-              Positioned(top:(height-side)*.25-w*.047,left:w*.07,right:w*.07,height:w*.094,
-                child:press(heroName(game,hero),info,Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-                  characterTile(game.character(hero.spriteId), side: w*.092),
-                  const SizedBox(width:6),
-                  Flexible(child:label(heroName(game,hero),w*.047,amber)),
-                  const SizedBox(width:8),
-                  const Icon(Icons.info_outline,color:cream,size:16),
-                ]))),
             Center(child:Stack(
             alignment:Alignment.center,children:[
               field(side),
