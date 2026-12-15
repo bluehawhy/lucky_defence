@@ -95,7 +95,25 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     hero = heroes[random.nextInt(heroes.length)];
     coins += hero.startGold;
     game.battleMusic(musicOwner, wave);
+    game.addListener(_onAccountInvalidated);
     timer = Timer.periodic(tickDuration, (_) => tick());
+  }
+
+  void _onAccountInvalidated() {
+    if (!mounted || game._revokedBattleOwner != musicOwner) return;
+    if (!active && timer == null) return;
+    active = false;
+    paused = true;
+    timer?.cancel();
+    timer = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      messenger.showSnackBar(SnackBar(content: Text(t(
+        '계정 인증이 해제되어 게스트로 전환되었습니다.',
+        'Your account session ended. You are now a guest.'))));
+    });
   }
 
   @override
@@ -109,6 +127,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     timer?.cancel();
+    game.removeListener(_onAccountInvalidated);
     game.leaveBattle(musicOwner);
     tipTimer?.cancel();
     celebrationTimer?.cancel();

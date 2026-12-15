@@ -109,6 +109,12 @@ def send(email, token):
         smtp.send_message(msg)
 
 
+def lock_email(conn, email):
+    # Serialize link creation, verification and deletion for this email.
+    # A link created before deletion must never recreate the deleted account.
+    conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (email,))
+
+
 def limit(conn, key, maximum, gap):
     allowed = conn.execute("""
         INSERT INTO ld_mail_limits AS m (bucket) VALUES (%s)
@@ -131,6 +137,7 @@ def request_link(body: Login, request: Request):
     with db() as conn:
         conn.execute("DELETE FROM ld_sessions WHERE expires_at <= now()")
         conn.execute("DELETE FROM ld_mail_limits WHERE started_at <= now() - interval '1 hour'")
+        lock_email(conn, email)
         limit(conn, "email:" + email, 5, 60)
         limit(conn, "ip:" + (request.client.host if request.client else "unknown"), 60, 0)
         conn.execute("""
@@ -159,10 +166,18 @@ def confirm():
 @app.post("/auth/verify")
 def verify(body: Proof):
     with db() as conn:
+        link = digest(body.token)
+        candidate = conn.execute("""
+            SELECT email FROM ld_sessions
+            WHERE link_hash=%s AND expires_at>now() AND attempts<5
+        """, (link,)).fetchone()
+        if not candidate:
+            raise HTTPException(410)
+        lock_email(conn, candidate[0])
         row = conn.execute("""
             SELECT device_hash,email FROM ld_sessions
             WHERE link_hash=%s AND expires_at>now() AND attempts<5 FOR UPDATE
-        """, (digest(body.token),)).fetchone()
+        """, (link,)).fetchone()
         if not row:
             raise HTTPException(410)
         key, email = row
@@ -220,14 +235,24 @@ def delete_account(body: DeleteAccount, authorization: str = Header(default=""))
     if not body.confirm:
         raise HTTPException(400, "confirmation_required")
     with db() as conn:
-        account = verified_account(conn, authorization)
-        row = conn.execute(
-            "SELECT email FROM ld_accounts WHERE id=%s FOR UPDATE", (account,)
-        ).fetchone()
-        if row is None:
+        key = device_key(authorization)
+        row = conn.execute("""
+            SELECT email FROM ld_sessions WHERE device_hash=%s
+            AND account_id IS NOT NULL AND expires_at>now() AND attempts<5
+        """, (key,)).fetchone()
+        if not row:
             raise HTTPException(401)
-        # Clear pending email-link sessions too; they may not yet have an account_id.
-        conn.execute("DELETE FROM ld_sessions WHERE email=%s", (row[0],))
+        lock_email(conn, row[0])
+        # Re-check the session under the email lock. Delete sessions before the
+        # account so concurrent profile requests can finish without an inverted lock order.
+        row = conn.execute("""
+            SELECT email, account_id FROM ld_sessions WHERE device_hash=%s
+            AND account_id IS NOT NULL AND expires_at>now() AND attempts<5
+        """, (key,)).fetchone()
+        if not row:
+            raise HTTPException(401)
+        email, account = row
+        conn.execute("DELETE FROM ld_sessions WHERE email=%s", (email,))
         conn.execute("DELETE FROM ld_accounts WHERE id=%s", (account,))
         # The FK also removes linked sessions and game records.
         # Mail-abuse rate limits remain until the normal expiration/cleanup.

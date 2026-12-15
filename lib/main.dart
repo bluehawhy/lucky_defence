@@ -68,6 +68,7 @@ class GameData extends ChangeNotifier {
   SharedPreferences? prefs;
   final audio = GameAudio();
   Object? _battleOwner;
+  Object? _revokedBattleOwner;
 
   void battleMusic(Object owner, int wave) {
     _battleOwner = owner;
@@ -78,6 +79,7 @@ class GameData extends ChangeNotifier {
     // A retry mounts the new route before disposing the previous one.
     if (_battleOwner != owner || disposed) return;
     _battleOwner = null;
+    if (_revokedBattleOwner == owner) _revokedBattleOwner = null;
     audio.setTrack(MusicTrack.village);
     // Keep the whole run on the profile that spent the energy.
     scheduleMicrotask(_applyProfile);
@@ -139,7 +141,7 @@ class GameData extends ChangeNotifier {
   Future<void> _accountRequest({String? newName, bool start = false}) {
     final owner = _profile;
     final token = session._device;
-    bool current() => !disposed && _ownsProfile && _profile == owner && token == session._device;
+    bool current() => !disposed && !session._deleting && _ownsProfile && _profile == owner && token == session._device;
     final request = _profileQueue.then<void>((_) async {
       if (!current()) throw StateError('Account changed');
       // The server accepts this local balance only on the very first sync.
@@ -192,9 +194,25 @@ class GameData extends ChangeNotifier {
     return true;
   }
 
-  void _applyProfile() {
+  void _invalidateAccount() {
     if (disposed) return;
-    if (_battleOwner != null) {
+    // Stop a run started with the invalidated account; never transfer its
+    // scores, experience or energy into the guest profile.
+    if (_battleOwner != null && _profile != 'ld.guest.') {
+      _revokedBattleOwner = _battleOwner;
+    }
+    _applyProfile(force: true);
+  }
+
+  void _syncInBackground() {
+    if (_ownsProfile && !session._deleting) {
+      unawaited(syncProfile().catchError((Object _) {}));
+    }
+  }
+
+  void _applyProfile({bool force = false}) {
+    if (disposed) return;
+    if (_battleOwner != null && !force) {
       notifyListeners();
       return;
     }
@@ -218,7 +236,7 @@ class GameData extends ChangeNotifier {
     }
     _loadProgress((key) => p?.getInt('$next$key') ??
         (id != null && p?.getInt('ld.owner') == id ? p?.getInt(key) : null));
-    if (_ownsProfile) unawaited(syncProfile());
+    _syncInBackground();
   }
 
   void _loadProgress(int? Function(String) read) {
@@ -250,9 +268,10 @@ class GameData extends ChangeNotifier {
   }
 
   void saveBattle(int wave, double time, int coins) {
+    if (_revokedBattleOwner != null) return;
     gold = coins;
     prefs?.setInt('${_profile}lastGold',coins);
-    if (_keepBest(wave, time.toInt()) && _ownsProfile) unawaited(syncProfile());
+    if (_keepBest(wave, time.toInt())) _syncInBackground();
     notifyListeners();
   }
 
@@ -271,6 +290,7 @@ class GameData extends ChangeNotifier {
   double get levelProgressRatio => levelProgress / levelProgressMax;
 
   void completeWave(int wave) {
+    if (_revokedBattleOwner != null) return;
     experience += wave;
     prefs?.setInt('${_profile}experience', experience);
     notifyListeners();
@@ -334,7 +354,8 @@ class GameData extends ChangeNotifier {
   void setForeground(bool active) {
     if (disposed) return;
     audio.setForeground(active);
-    if (active && _ownsProfile && _battleOwner == null) unawaited(syncProfile());
+    session.setForeground(active);
+    if (active && _battleOwner == null) _syncInBackground();
   }
 
   void tap({bool merge = false, bool celebrate = false}) {
@@ -348,6 +369,7 @@ class GameData extends ChangeNotifier {
   @override
   void dispose() {
     disposed = true;
+    session.dispose();
     _energyTimer?.cancel();
     for (final image in _images.values) { image.dispose(); }
     audio.dispose();

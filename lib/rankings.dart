@@ -83,7 +83,13 @@ class _RankingsState extends State<_Rankings> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: game,
+    builder: (_, __) => game.session.linked ? _buildLinked(context) :
+      Text(t('게스트 상태에서는 순위를 조회할 수 없습니다.', 'Rankings require a linked account.')),
+  );
+
+  Widget _buildLinked(BuildContext context) {
     if (loading) {
       return const Padding(padding: EdgeInsets.all(24),
         child: CircularProgressIndicator(color: amber));

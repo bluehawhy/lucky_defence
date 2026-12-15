@@ -9,6 +9,34 @@ class _EmailSession {
       defaultValue: 'https://api.bluewaikiki.top/lucky_defence');
   String? _device, email;
   int? id;
+  Timer? _sessionTimer;
+  Future<bool>? _statusCheck;
+  Future<void>? _clearing;
+  bool _foreground = true, _deleting = false;
+
+  void setForeground(bool active) {
+    _foreground = active;
+    _scheduleSessionCheck();
+    if (active && linked) unawaited(_pollSession());
+  }
+
+  void _scheduleSessionCheck() {
+    _sessionTimer?.cancel();
+    if (_foreground && linked && !game.disposed && !_deleting) {
+      _sessionTimer = Timer.periodic(const Duration(seconds: 30), (_) => unawaited(_pollSession()));
+    }
+  }
+
+  Future<void> _pollSession() async {
+    if (!_foreground || !linked || _deleting || game.disposed) return;
+    try { await check(); } catch (_) {
+      // Only an authoritative invalid session clears the account.
+      // Transient connectivity failures do not sign a player out.
+    }
+  }
+
+  void dispose() => _sessionTimer?.cancel();
+
   bool get linked => id != null;
   bool get pending => _device != null && !linked;
   String t(String ko, String en) => game.t(ko, en);
@@ -26,7 +54,7 @@ class _EmailSession {
     ).timeout(Duration(seconds: path == 'email-link' ? 20 : 7));
     if (token != _device) throw t('인증 상태가 변경됐어요.', 'Session changed.');
     if (response.statusCode == 401) {
-      await _clear();
+      await _clear(revoked: true);
       throw t('인증이 만료됐어요. 다시 연동해 주세요.', 'Session expired. Link your email again.');
     }
     if (response.statusCode == 429) {
@@ -59,21 +87,27 @@ class _EmailSession {
   }
 
   Future<void> send(String address) async {
-    if (_device != null) return;
+    await _clearing;
+    if (_device != null || _deleting || game.disposed) return;
     final data = await _post('email-link', {'email': address.trim()});
     final token = data['device'] as String;
     await storage.write(key: key, value: jsonEncode({'device': token}));
     _device = token;
   }
 
-  Future<bool> check() async {
-    if (_device == null) return false;
+  Future<bool> check() {
+    final running = _statusCheck;
+    if (running != null) return running;
+    final request = _check().whenComplete(() => _statusCheck = null);
+    return _statusCheck = request;
+  }
+
+  Future<bool> _check() async {
+    if (_device == null || game.disposed) return false;
     final data = await _post('status');
     if (data['verified'] != true) {
       if (linked) {
-        id = null;
-        email = null;
-        game._applyProfile();
+        await _clear(revoked: true);
       }
       return false;
     }
@@ -84,15 +118,25 @@ class _EmailSession {
       id = userId;
       email = address;
       game._applyProfile();
+      _scheduleSessionCheck();
     }
     return true;
   }
 
-  Future<void> _clear() async {
+  Future<void> _clear({bool revoked = false}) {
+    final current = _clearing;
+    if (current != null) return current;
+    final wasLinked = linked;
     _device = email = null;
     id = null;
-    game._applyProfile();
-    await storage.delete(key: key);
+    _sessionTimer?.cancel();
+    if (revoked && wasLinked) {
+      game._invalidateAccount();
+    } else {
+      game._applyProfile();
+    }
+    final request = storage.delete(key: key).whenComplete(() => _clearing = null);
+    return _clearing = request;
   }
 
   Future<void> logout() async {
@@ -102,11 +146,19 @@ class _EmailSession {
 
   Future<void> deleteAccount() async {
     final account = id;
-    if (account == null || !linked) throw StateError('Account is not linked');
-    final result = await _post('delete-account', {'confirm': true});
-    if (result['deleted'] != true) throw StateError('Account deletion failed');
-    final p = game.prefs;
+    final token = _device;
+    if (account == null || !linked || _deleting) throw StateError('Account is not linked');
+    _deleting = true;
+    _sessionTimer?.cancel();
     try {
+      // Drain existing requests before deletion; never delete a newly linked account.
+      await _statusCheck;
+      await game._profileQueue;
+      if (id != account || token != _device) throw StateError('Account changed');
+      final result = await _post('delete-account', {'confirm': true});
+      if (result['deleted'] != true) throw StateError('Account deletion failed');
+      await _clear(revoked: true);
+      final p = game.prefs;
       if (p != null) {
         for (final key in p.getKeys().where((k) => k.startsWith('ld.$account.')).toList()) {
           await p.remove(key);
@@ -118,7 +170,8 @@ class _EmailSession {
         }
       }
     } finally {
-      await _clear();
+      _deleting = false;
+      _scheduleSessionCheck();
     }
   }
 
@@ -169,16 +222,34 @@ class _EmailSession {
       }
       return;
     }
-    final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      backgroundColor: panel,
-      title: Text(t('연동된 이메일', 'Linked email')),
-      content: Text(email!),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('닫기', 'Close'))),
-        TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('로그아웃', 'Sign out'))),
-      ],
+    final account = id;
+    final choice = await showDialog<String>(context: context, builder: (ctx) => ListenableBuilder(
+      listenable: game,
+      builder: (_, __) => AlertDialog(
+        backgroundColor: panel,
+        title: Text(t('연동된 이메일', 'Linked email')),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(email ?? t('게스트 상태입니다.', 'You are a guest.')),
+          if (linked && id == account) ...[
+            const SizedBox(height: 16),
+            SizedBox(width: double.infinity, child: TextButton(
+              onPressed: () => Navigator.pop(ctx, 'delete'),
+              child: Text(t('계정 삭제', 'Delete account'), style: const TextStyle(color: red)))),
+          ],
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('닫기', 'Close'))),
+          if (linked && id == account)
+            TextButton(onPressed: () => Navigator.pop(ctx, 'logout'), child: Text(t('로그아웃', 'Sign out'))),
+        ],
+      ),
     ));
-    if (yes != true || !context.mounted) return;
+    if (!context.mounted || !linked || id != account) return;
+    if (choice == 'delete') {
+      await _openAccountDeletion(context, game);
+      return;
+    }
+    if (choice != 'logout') return;
     try {
       await logout();
     } catch (_) {
@@ -307,7 +378,8 @@ Future<void> _openAccountDeletion(BuildContext context, GameData game) async {
     }
     return;
   }
-  final email = game.session.email;
+  final account = game.session.id;
+  final token = game.session._device;
   final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
     backgroundColor: panel,
     title: Text(t('계정 영구 삭제', 'Permanently delete account')),
@@ -318,7 +390,7 @@ Future<void> _openAccountDeletion(BuildContext context, GameData game) async {
       FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('영구 삭제', 'Delete permanently'))),
     ],
   ));
-  if (confirmed != true || !context.mounted || game.session.email != email || !game.session.linked) return;
+  if (confirmed != true || !context.mounted || game.session.id != account || game.session._device != token || !game.session.linked) return;
   try {
     await game.session.deleteAccount();
     if (context.mounted) await popup(context, t('계정 삭제', 'Delete account'),

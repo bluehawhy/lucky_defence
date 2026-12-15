@@ -402,7 +402,8 @@ class SettingsPage extends StatelessWidget {
       Expanded(child:SizedBox(width:w,child:tile(game.atlas,const Rect.fromLTRB(518,1180,1019,1454),fit:BoxFit.fill))),
       Padding(padding: EdgeInsets.symmetric(horizontal: w*.045), child: Row(children: [
         Expanded(child: TextButton(onPressed: () => _openAccountDeletion(context, game),
-          child: Text(t('계정 삭제', 'Delete account'), style: const TextStyle(color: red)))),
+          child: Text(game.session.linked ? t('계정 삭제', 'Delete account')
+            : t('계정 삭제 안내', 'Account deletion'), style: const TextStyle(color: red)))),
         if (adMobEnabled) Expanded(child: TextButton(onPressed: () async {
           final message = await showAdPrivacyOptions();
           if (message != null && context.mounted) {
