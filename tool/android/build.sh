@@ -57,7 +57,11 @@ trap 'rm -f "$store"' EXIT
 printf '%s' "$UPLOAD_KEYSTORE_BASE64" | base64 --decode > "$store"
 unset UPLOAD_KEYSTORE_BASE64
 keytool -list -keystore "$store" -storepass:env UPLOAD_STORE_PASSWORD -alias "$UPLOAD_KEY_ALIAS" >/dev/null
-flutter build appbundle --release --build-name="${version%+*}" --build-number="${version##*+}"
+admob_banner_id="${ADMOB_ANDROID_BANNER_ID:-}"
+if [[ "${ADMOB_TEST_ADS:-}" == "1" ]]; then
+    admob_banner_id="ca-app-pub-3940256099942544/9214589741"
+fi
+flutter build appbundle --release --build-name="${version%+*}" --build-number="${version##*+}" --dart-define="ADMOB_ANDROID_BANNER_ID=$admob_banner_id"
 mkdir -p build/releases
 bundle=build/releases/fate_defence.aab
 cp build/app/outputs/bundle/release/app-release.aab "$bundle"

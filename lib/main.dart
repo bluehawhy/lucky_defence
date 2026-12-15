@@ -10,6 +10,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'ads.dart';
 
 import 'audio_native.dart' if (dart.library.js_interop) 'audio_web.dart';
 import 'combat.dart';
@@ -48,6 +50,12 @@ class LuckyDefenseApp extends StatelessWidget {
       scaffoldBackgroundColor: bg,
     ),
     home: const SkyHome(),
+    builder: (context, child) => adMobEnabled
+      ? SafeArea(top: false, left: false, right: false, child: Column(children: [
+          Expanded(child: child ?? const SizedBox.shrink()),
+          const AdMobBanner(),
+        ]))
+      : child ?? const SizedBox.shrink(),
   );
 }
 

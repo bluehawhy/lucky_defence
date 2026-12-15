@@ -100,6 +100,28 @@ class _EmailSession {
     await _clear();
   }
 
+  Future<void> deleteAccount() async {
+    final account = id;
+    if (account == null || !linked) throw StateError('Account is not linked');
+    final result = await _post('delete-account', {'confirm': true});
+    if (result['deleted'] != true) throw StateError('Account deletion failed');
+    final p = game.prefs;
+    try {
+      if (p != null) {
+        for (final key in p.getKeys().where((k) => k.startsWith('ld.$account.')).toList()) {
+          await p.remove(key);
+        }
+        if (p.getInt('ld.owner') == account) {
+          for (final key in ['ld.owner', 'wave', 'seconds', 'experience', 'lastGold', 'energy', 'energyUpdatedAt']) {
+            await p.remove(key);
+          }
+        }
+      }
+    } finally {
+      await _clear();
+    }
+  }
+
   Future<bool> requireLink(BuildContext context) async {
     if (_device != null) {
       try {
@@ -263,5 +285,47 @@ class _EmailFormState extends State<_EmailForm> with WidgetsBindingObserver {
       if (pending) TextButton(onPressed: busy ? null : () => run(session.logout),
         child: Text(t('취소하고 다시 요청', 'Cancel and start over'))),
     ]);
+  }
+}
+
+const _deleteAccountUrl = 'https://app.bluewaikiki.top/lucky_defence/delete-account.html';
+
+Future<void> _openAccountDeletion(BuildContext context, GameData game) async {
+  final t = game.t;
+  if (game._battleOwner != null) {
+    await popup(context, t('계정 삭제', 'Delete account'),
+        Text(t('전투를 종료하고 메인 화면의 설정에서 다시 시도해 주세요.',
+            'Finish your battle and return to Settings from the lobby.')));
+    return;
+  }
+  if (!game.session.linked) {
+    try {
+      if (await launchUrl(Uri.parse(_deleteAccountUrl), mode: LaunchMode.externalApplication)) return;
+    } catch (_) {}
+    if (context.mounted) {
+      await popup(context, t('계정 삭제', 'Delete account'), const SelectableText(_deleteAccountUrl));
+    }
+    return;
+  }
+  final email = game.session.email;
+  final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+    backgroundColor: panel,
+    title: Text(t('계정 영구 삭제', 'Permanently delete account')),
+    content: Text(t('연동한 이메일, 닉네임, 행동력, 최고 기록 및 모든 로그인 세션이 삭제됩니다. 복구할 수 없습니다. 이 기기에 저장된 연동 계정 기록도 삭제합니다.',
+      'Your linked email, nickname, energy, best run and all login sessions will be deleted permanently. Linked account progress on this device will also be cleared.')),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('취소', 'Cancel'))),
+      FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('영구 삭제', 'Delete permanently'))),
+    ],
+  ));
+  if (confirmed != true || !context.mounted || game.session.email != email || !game.session.linked) return;
+  try {
+    await game.session.deleteAccount();
+    if (context.mounted) await popup(context, t('계정 삭제', 'Delete account'),
+        Text(t('계정이 삭제되었습니다.', 'Your account has been deleted.')));
+  } catch (_) {
+    if (context.mounted) await popup(context, t('계정 삭제', 'Delete account'),
+        Text(t('삭제 결과를 확인하지 못했습니다. 다시 로그인하거나 웹 삭제 페이지에서 상태를 확인해 주세요.',
+            'Could not confirm deletion. Check your account or use the web deletion page.')));
   }
 }

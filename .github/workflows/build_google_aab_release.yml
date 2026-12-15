@@ -31,6 +31,9 @@ jobs:
           cache: true
       - name: Build and verify signed AAB
         env:
+          ADMOB_ANDROID_APP_ID: ${{ vars.ADMOB_ANDROID_APP_ID }}
+          ADMOB_ANDROID_BANNER_ID: ${{ vars.ADMOB_ANDROID_BANNER_ID }}
+          ADMOB_TEST_ADS: ${{ vars.ADMOB_TEST_ADS }}
           RELEASE_VERSION_INPUT: ${{ inputs.version }}
           UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
           UPLOAD_STORE_PASSWORD: ${{ secrets.UPLOAD_STORE_PASSWORD }}

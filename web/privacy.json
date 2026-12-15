@@ -16,7 +16,7 @@
       },
       {
         "title": "랭킹과 게임 내 배너",
-        "body": "이메일을 연동한 플레이어는 상위 100명의 순위, 닉네임, 플레이어 번호, 최고 웨이브와 생존 시간을 볼 수 있습니다. 이메일 주소와 행동력은 공개하지 않습니다. 닉네임에 실명이나 연락처를 넣지 마세요.\n\n현재 하단 배너는 게임 내 영웅을 소개합니다. 외부 광고 사업자에게 개인정보를 전달하지 않습니다."
+        "body": "이메일을 연동한 플레이어는 상위 100명의 순위, 닉네임, 플레이어 번호, 최고 웨이브와 생존 시간을 볼 수 있습니다. 이메일 주소와 행동력은 공개하지 않습니다. 닉네임에 실명이나 연락처를 넣지 마세요.\n\n게임 내 영웅 소개 배너는 자체 콘텐츠입니다. AdMob이 활성화된 Android 빌드에서는 Google Mobile Ads SDK를 통한 배너 광고가 추가됩니다. SDK는 광고 제공 및 부정 사용 방지 등을 위해 IP 주소, 기기 또는 기타 식별자, 앱 상호작용, 진단 정보를 처리할 수 있습니다. 비개인 맞춤 광고 요청을 사용하며 해당되는 경우 개인정보 선택 화면을 제공합니다. 설정의 광고 개인정보에서 제공되는 선택을 변경할 수 있습니다. Google의 광고 데이터 처리: https://policies.google.com/technologies/partner-sites"
       },
       {
         "title": "인증 정보와 보안",
@@ -28,7 +28,7 @@
       },
       {
         "title": "보관과 삭제",
-        "body": "계정과 최고 기록은 계정을 유지하는 동안 서버에 보관합니다. 계정을 삭제하면 연결된 로그인 세션과 게임 기록도 데이터베이스에서 함께 삭제됩니다. 설정에서 로그아웃하면 해당 기기의 로그인 세션만 종료됩니다."
+        "body": "계정과 최고 기록은 계정을 유지하는 동안 서버에 보관합니다. 설정의 계정 삭제 또는 https://app.bluewaikiki.top/lucky_defence/delete-account.html 에서 본인 확인 후 삭제할 수 있습니다. 계정을 삭제하면 이메일, 계정 번호, 닉네임, 행동력과 회복 시각, 게임 최고 기록 및 로그인 세션이 데이터베이스에서 삭제됩니다. 인증 메일 발송 제한 기록은 1시간 경과 후 다음 인증 요청 때 정리되며 Resend 일반 요금제의 발송 기록은 30일 보관됩니다. 다른 기기의 로컬 기록은 해당 기기에서 앱 데이터를 지워야 합니다. 로그아웃은 해당 기기의 로그인 세션만 종료합니다."
       },
       {
         "title": "내 정보 관리와 문의",
@@ -52,7 +52,7 @@
       },
       {
         "title": "Leaderboard and in-game banner",
-        "body": "Linked players can see the top 100 ranks, nicknames, player numbers, best waves and survival times. Email and energy stay private. Keep personal details out of your nickname.\n\nThe banner promotes in-game heroes. It does not send personal information to external advertisers."
+        "body": "Linked players can see the top 100 ranks, nicknames, player numbers, best waves and survival times. Email and energy stay private. Keep personal details out of your nickname.\n\nThe in-game hero banner is our own content. Android builds with AdMob enabled additionally display Google Mobile Ads banners. The SDK may process IP addresses, device or other identifiers, app interactions and diagnostics for ad delivery and fraud prevention. We request non-personalized ads and provide privacy choices where applicable. Settings includes ad privacy options when available. Google's data processing: https://policies.google.com/technologies/partner-sites"
       },
       {
         "title": "Sign-in and security",
@@ -64,7 +64,7 @@
       },
       {
         "title": "Retention and deletion",
-        "body": "The server keeps your account and best record until account deletion. Deleting the account also removes associated sessions and game records from the database. Signing out only ends the session on that device."
+        "body": "The server keeps account and best records until deletion. Delete your account in Settings or at https://app.bluewaikiki.top/lucky_defence/delete-account.html after verification. Deletion removes email, account ID, nickname, energy and recovery time, game records and login sessions from the database. Rate-limit records are cleared on a subsequent email request after one hour; standard Resend email logs are retained for 30 days. Clear app data on other devices to remove local records. Signing out only ends the current device session."
       },
       {
         "title": "Your choices and requests",

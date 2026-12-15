@@ -400,6 +400,16 @@ class SettingsPage extends StatelessWidget {
           ])))),
       ])),
       Expanded(child:SizedBox(width:w,child:tile(game.atlas,const Rect.fromLTRB(518,1180,1019,1454),fit:BoxFit.fill))),
+      Padding(padding: EdgeInsets.symmetric(horizontal: w*.045), child: Row(children: [
+        Expanded(child: TextButton(onPressed: () => _openAccountDeletion(context, game),
+          child: Text(t('계정 삭제', 'Delete account'), style: const TextStyle(color: red)))),
+        if (adMobEnabled) Expanded(child: TextButton(onPressed: () async {
+          final message = await showAdPrivacyOptions();
+          if (message != null && context.mounted) {
+            await popup(context, t('광고 개인정보', 'Ad privacy'), Text(message));
+          }
+        }, child: Text(t('광고 개인정보', 'Ad privacy'), style: const TextStyle(color: cyan)))),
+      ])),
       Padding(padding:EdgeInsets.symmetric(vertical:w*.014,horizontal:w*.045), child:SizedBox(
         height:w*.138,child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Expanded(child:artButton(game,const Rect.fromLTRB(540,1455,757,1525),'고객 지원','Help',() =>

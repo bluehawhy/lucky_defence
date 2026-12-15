@@ -1,4 +1,5 @@
 """Generate the Android host with the Flutter SDK installed on the build worker."""
+import os
 import re
 import shutil
 import subprocess
@@ -49,6 +50,23 @@ xml = xml.replace('android:label="fate_defence"', 'android:label="운명방어�
 xml = xml.replace("<application", '<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.VIBRATE"/>\n    <application', 1)
 xml = xml.replace("<activity", '<activity android:screenOrientation="portrait"', 1)
 xml = xml.replace("@mipmap/ic_launcher", "@drawable/fate_launcher")
+admob_app_id = os.environ.get("ADMOB_ANDROID_APP_ID", "")
+admob_banner_id = os.environ.get("ADMOB_ANDROID_BANNER_ID", "")
+if os.environ.get("ADMOB_TEST_ADS") == "1":
+    admob_app_id = "ca-app-pub-3940256099942544~3347511713"
+    admob_banner_id = "ca-app-pub-3940256099942544/9214589741"
+if admob_app_id or admob_banner_id:
+    if not re.fullmatch(r"ca-app-pub-\d+~\d+", admob_app_id) or not re.fullmatch(r"ca-app-pub-\d+/\d+", admob_banner_id):
+        raise SystemExit("Set both valid AdMob Android app and banner IDs.")
+    xml = xml.replace("</application>",
+        f'    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="{admob_app_id}"/>\n    </application>', 1)
+    pubspec = Path("pubspec.yaml")
+    source = pubspec.read_text()
+    if "dependencies:\n" not in source:
+        raise SystemExit("Unexpected pubspec dependencies.")
+    pubspec.write_text(source.replace("dependencies:\n", "dependencies:\n  google_mobile_ads: 9.3.0\n", 1))
+    shutil.copyfile(Path(__file__).with_name("ads_enabled.dart"), Path("lib/ads.dart"))
+    print("AdMob Android SDK enabled (test IDs)" if os.environ.get("ADMOB_TEST_ADS") == "1" else "AdMob Android SDK enabled")
 manifest.write_text(xml)
 shutil.copyfile(Path(__file__).with_name("fate_launcher.xml"), main / "res/drawable/fate_launcher.xml")
 

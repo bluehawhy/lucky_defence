@@ -49,7 +49,7 @@ async def protect(request: Request, call_next):
     if response.status_code >= 400:
         route = request.scope["path"]
         if route not in {"/auth/email-link", "/auth/verify", "/auth/status", "/auth/logout",
-                         "/auth/profile", "/auth/rankings", "/auth/battle-start"}:
+                         "/auth/profile", "/auth/rankings", "/auth/battle-start", "/auth/delete-account"}:
             route = "other"
         logger.warning("API request failed: %s %s status=%d", request.method,
                        route, response.status_code)
@@ -208,6 +208,30 @@ def verified_account(conn, authorization):
     if not row:
         raise HTTPException(401)
     return row[0]
+
+
+class DeleteAccount(BaseModel):
+    confirm: bool = Field(strict=True)
+
+
+@app.post("/auth/delete-account")
+def delete_account(body: DeleteAccount, authorization: str = Header(default="")):
+    # Authenticate the caller; never accept an account ID or email from the body.
+    if not body.confirm:
+        raise HTTPException(400, "confirmation_required")
+    with db() as conn:
+        account = verified_account(conn, authorization)
+        row = conn.execute(
+            "SELECT email FROM ld_accounts WHERE id=%s FOR UPDATE", (account,)
+        ).fetchone()
+        if row is None:
+            raise HTTPException(401)
+        # Clear pending email-link sessions too; they may not yet have an account_id.
+        conn.execute("DELETE FROM ld_sessions WHERE email=%s", (row[0],))
+        conn.execute("DELETE FROM ld_accounts WHERE id=%s", (account,))
+        # The FK also removes linked sessions and game records.
+        # Mail-abuse rate limits remain until the normal expiration/cleanup.
+    return {"deleted": True}
 
 
 class EnergySeed(BaseModel):
