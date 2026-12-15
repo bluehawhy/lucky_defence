@@ -72,7 +72,7 @@ shutil.copyfile(Path(__file__).with_name("fate_launcher.xml"), main / "res/drawa
 
 props = Path("android/gradle.properties")
 props.write_text(re.sub(r"(?m)^org.gradle.jvmargs=.*$", "", props.read_text()) + """
-org.gradle.jvmargs=-Xmx1024m -XX:MaxMetaspaceSize=448m -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -Dfile.encoding=UTF-8
+org.gradle.jvmargs=-Xmx1024m -XX:MaxMetaspaceSize=896m -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -Dfile.encoding=UTF-8
 org.gradle.workers.max=1
 org.gradle.daemon=false
 org.gradle.vfs.watch=false
