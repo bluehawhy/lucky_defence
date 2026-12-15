@@ -11,6 +11,33 @@ fi
     exit 2
 }
 echo "Building com.bluehawhy.fate_defence $version"
+# Install the Flutter Android toolchain before starting the Gradle JVM.
+sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+ndk=28.2.13676358
+if [[ -n "$sdk" && ! -s "$sdk/ndk/$ndk/source.properties" ]]; then
+    manager=$(command -v sdkmanager || find "$sdk/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)
+    if [[ -x "$manager" ]]; then
+        echo "Preparing NDK $ndk before Gradle"
+        JAVA_OPTS="-Xmx384m -XX:+UseSerialGC" "$manager" --sdk_root="$sdk" "ndk;$ndk" </dev/null | tail -c 450
+        test -s "$sdk/ndk/$ndk/source.properties"
+        # Release the installer’s cold file cache on small Linux workers.
+        python3 - "$sdk/ndk/$ndk" <<'PY'
+import os
+import sys
+from pathlib import Path
+if hasattr(os, "posix_fadvise"):
+    for path in Path(sys.argv[1]).rglob("*"):
+        if path.is_symlink() or not path.is_file() or path.stat().st_size < 65536:
+            continue
+        try:
+            with path.open("rb") as f:
+                os.fsync(f.fileno())
+                os.posix_fadvise(f.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+        except OSError:
+            continue
+PY
+    fi
+fi
 python3 tool/android/prepare.py
 flutter pub get
 umask 077
