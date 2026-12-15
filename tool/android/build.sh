@@ -18,8 +18,21 @@ if [[ -n "$sdk" && ! -s "$sdk/ndk/$ndk/source.properties" ]]; then
     manager=$(command -v sdkmanager || find "$sdk/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)
     if [[ -x "$manager" ]]; then
         echo "Preparing NDK $ndk before Gradle"
-        JAVA_OPTS="-Xmx384m -XX:+UseSerialGC" "$manager" --sdk_root="$sdk" "ndk;$ndk" </dev/null | tail -c 450
-        test -s "$sdk/ndk/$ndk/source.properties"
+        # A killed SDK install can leave a partially extracted archive with symlinks.
+        # Stage on the SDK volume and only move complete installations into ndk/.
+        stage=$(mktemp -d "$sdk/.fate-ndk.XXXXXXXX")
+        trap 'rm -rf -- "$stage"' EXIT
+        cp -r "$sdk/licenses" "$stage/licenses"
+        JAVA_OPTS="-Xmx384m -XX:+UseSerialGC" "$manager" --sdk_root="$stage" "ndk;$ndk" </dev/null | tail -c 450
+        test -s "$stage/ndk/$ndk/source.properties"
+        test -x "$stage/ndk/$ndk/ndk-build"
+        mkdir -p "$sdk/ndk"
+        if [[ -d "$sdk/ndk/$ndk" && ! -s "$sdk/ndk/$ndk/source.properties" ]]; then
+            mv "$sdk/ndk/$ndk" "$stage/partial"
+        fi
+        mv -T "$stage/ndk/$ndk" "$sdk/ndk/$ndk"
+        rm -rf -- "$stage"
+        trap - EXIT
         # Release the installer’s cold file cache on small Linux workers.
         python3 - "$sdk/ndk/$ndk" <<'PY'
 import os
