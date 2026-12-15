@@ -1,5 +1,6 @@
 import base64
 import hashlib
+import hmac
 import logging
 from html import escape
 import os
@@ -49,7 +50,8 @@ async def protect(request: Request, call_next):
     if response.status_code >= 400:
         route = request.scope["path"]
         if route not in {"/auth/email-link", "/auth/verify", "/auth/status", "/auth/logout",
-                         "/auth/profile", "/auth/rankings", "/auth/battle-start", "/auth/delete-account"}:
+                         "/auth/profile", "/auth/rankings", "/auth/battle-start", "/auth/delete-account",
+                         "/auth/review-login"}:
             route = "other"
         logger.warning("API request failed: %s %s status=%d", request.method,
                        route, response.status_code)
@@ -127,6 +129,58 @@ def limit(conn, key, maximum, gap):
         raise HTTPException(429)
 
 
+
+# Review identities cannot originate from the ordinary EmailStr flow.
+REVIEW_PREFIX = "play-review:"
+
+
+def review_code():
+    value = os.getenv("PLAY_REVIEW_CODE", "")
+    if (os.getenv("PLAY_REVIEW_ENABLED") == "1" and
+            32 <= len(value) <= 128 and value.isascii() and value.isalnum()):
+        return value
+    return None
+
+
+def review_namespace(code):
+    key = hmac.digest(code.encode(), b"lucky-defence/play-review/v1", "sha256")
+    return REVIEW_PREFIX + key.hex() + ":"
+
+
+def check_review_session(email):
+    if email.startswith(REVIEW_PREFIX):
+        code = review_code()
+        if not code or not email.startswith(review_namespace(code)):
+            raise HTTPException(401)
+
+
+class ReviewLogin(BaseModel):
+    code: str = Field(min_length=1, max_length=128, pattern=r"^[A-Za-z0-9]+$")
+
+
+@app.post("/auth/review-login")
+def review_login(body: ReviewLogin, request: Request):
+    expected = review_code()
+    if not expected:
+        raise HTTPException(404)
+    with db() as conn:
+        conn.execute("DELETE FROM ld_mail_limits WHERE started_at <= now() - interval '1 hour'")
+        limit(conn, "review-ip:" + (request.client.host if request.client else "unknown"), 25, 0)
+    if not secrets.compare_digest(body.code, expected):
+        raise HTTPException(403)
+    device = secrets.token_urlsafe(32)
+    email = review_namespace(expected) + secrets.token_hex(16)
+    with db() as conn:
+        user = conn.execute("""
+            INSERT INTO ld_accounts(email) VALUES (%s) RETURNING id
+        """, (email,)).fetchone()[0]
+        conn.execute("""
+            INSERT INTO ld_sessions (device_hash,email,account_id,expires_at)
+            VALUES (%s,%s,%s,now()+interval '30 days')
+        """, (digest(device), email, user))
+    return {"device": device, "id": user, "email": "Play review", "review": True}
+
+
 @app.post("/auth/email-link")
 def request_link(body: Login, request: Request):
     if not os.getenv("SMTP_FROM") or not os.getenv("SMTP_PASSWORD"):
@@ -202,7 +256,10 @@ def status(authorization: str = Header(default="")):
         """, (key,)).fetchone()
     if not row:
         raise HTTPException(401)
-    return {"verified": row[0] is not None, "id": row[0], "email": row[1]}
+    check_review_session(row[1])
+    review = row[1].startswith(REVIEW_PREFIX)
+    return {"verified": row[0] is not None, "id": row[0],
+            "email": "Play review" if review else row[1], "review": review}
 
 
 @app.post("/auth/logout")
@@ -215,13 +272,14 @@ def logout(authorization: str = Header(default="")):
 
 def verified_account(conn, authorization):
     row = conn.execute("""
-        SELECT account_id FROM ld_sessions
+        SELECT account_id,email FROM ld_sessions
         WHERE device_hash=%s AND account_id IS NOT NULL
           AND expires_at>now() AND attempts<5
         FOR SHARE
     """, (device_key(authorization),)).fetchone()
     if not row:
         raise HTTPException(401)
+    check_review_session(row[1])
     return row[0]
 
 
@@ -252,6 +310,7 @@ def delete_account(body: DeleteAccount, authorization: str = Header(default=""))
         if not row:
             raise HTTPException(401)
         email, account = row
+        check_review_session(email)
         conn.execute("DELETE FROM ld_sessions WHERE email=%s", (email,))
         conn.execute("DELETE FROM ld_accounts WHERE id=%s", (account,))
         # The FK also removes linked sessions and game records.
@@ -351,12 +410,20 @@ def rankings(authorization: str = Header(default="")):
                 SELECT account_id, best_wave, best_seconds,
                        rank() OVER (ORDER BY best_wave DESC, best_seconds DESC) AS place,
                        row_number() OVER (ORDER BY best_wave DESC, best_seconds DESC, account_id) AS num
-                FROM ld_game_records
+                FROM ld_game_records g
+                WHERE (g.account_id = %s OR EXISTS (
+                    SELECT 1 FROM ld_accounts owner
+                    WHERE owner.id = g.account_id AND left(owner.email, %s) <> %s
+                )) AND (NOT EXISTS (
+                    SELECT 1 FROM ld_accounts viewer
+                    WHERE viewer.id = %s AND left(viewer.email, %s) = %s
+                ) OR g.account_id = %s)
             )
             SELECT r.account_id, a.nickname, r.best_wave, r.best_seconds, r.place
             FROM ranked r JOIN ld_accounts a ON a.id = r.account_id
             WHERE r.num <= 100 OR r.account_id = %s ORDER BY r.num
-        """, (account,)).fetchall()
+        """, (account, len(REVIEW_PREFIX), REVIEW_PREFIX, account,
+                    len(REVIEW_PREFIX), REVIEW_PREFIX, account, account)).fetchall()
     entries = [{"playerId": user, "nickname": name, "wave": wave, "seconds": seconds, "rank": place}
                for user, name, wave, seconds, place in rows]
     mine = next((entry for entry in entries if entry["playerId"] == account), None)

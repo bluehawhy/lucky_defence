@@ -220,7 +220,7 @@ class GameData extends ChangeNotifier {
     if (_profile == next) return;
     _profile = next;
     final p = prefs;
-    if (id != null && p != null && !p.containsKey('ld.owner')) {
+    if (id != null && !session.review && p != null && !p.containsKey('ld.owner')) {
       // The first account on this device can inherit an unclaimed guest save.
       if (!p.containsKey('wave') && !p.containsKey('experience') &&
           !p.getKeys().any((k) => k.startsWith(next))) {
@@ -234,7 +234,7 @@ class GameData extends ChangeNotifier {
       p.setInt('ld.owner', id);
     }
     _loadProgress((key) => p?.getInt('$next$key') ??
-        (id != null && p?.getInt('ld.owner') == id ? p?.getInt(key) : null));
+        (id != null && !session.review && p?.getInt('ld.owner') == id ? p?.getInt(key) : null));
     _syncInBackground();
   }
 

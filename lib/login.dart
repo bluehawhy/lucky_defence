@@ -13,6 +13,7 @@ class _EmailSession {
       defaultValue: 'https://api.bluewaikiki.top/lucky_defence');
   String? _device, email;
   int? id;
+  bool review = false;
   Timer? _sessionTimer;
   Future<bool>? _statusCheck;
   Future<void>? _clearing;
@@ -72,6 +73,12 @@ class _EmailSession {
       body: jsonEncode(body),
     ).timeout(Duration(seconds: path == 'email-link' ? 20 : 7));
     if (token != _device) throw t('인증 상태가 변경됐어요.', 'Session changed.');
+    if (path == 'review-login' && (response.statusCode == 403 || response.statusCode == 422)) {
+      throw t('심사 코드를 확인해 주세요.', 'Check your review access code.');
+    }
+    if (path == 'review-login' && response.statusCode == 404) {
+      throw t('심사 모드가 꺼져 있어요.', 'Review access is disabled.');
+    }
     if (response.statusCode == 401) {
       await _clear(revoked: true);
       throw t('인증이 만료됐어요. 다시 인증해 주세요.', 'Session expired. Verify your email again.');
@@ -118,6 +125,21 @@ class _EmailSession {
     if (_deletionOnly && _closed) unawaited(_discardVerification());
   }
 
+  Future<void> signInForReview(String code) async {
+    await _clearing;
+    if (_device != null || _deletionOnly || _deleting || game.disposed || _closed) return;
+    final data = await _post('review-login', {'code': code.trim()});
+    final token = data['device'] as String;
+    await storage.write(key: key, value: jsonEncode({'device': token}));
+    _device = token;
+    if (game.disposed || _closed) return;
+    id = data['id'] as int;
+    email = data['email'] as String;
+    review = true;
+    game._applyProfile();
+    _scheduleSessionCheck();
+  }
+
   Future<bool> check() {
     final running = _statusCheck;
     if (running != null) return running;
@@ -138,6 +160,7 @@ class _EmailSession {
     final address = data['email'] as String;
     if (game.disposed || _closed) return false;
     if (id != userId) {
+      review = data['review'] == true;
       id = userId;
       email = address;
       if (!_deletionOnly) {
@@ -152,6 +175,7 @@ class _EmailSession {
     final current = _clearing;
     if (current != null) return current;
     final wasLinked = linked;
+    review = false;
     _device = email = null;
     id = null;
     _sessionTimer?.cancel();
@@ -290,7 +314,7 @@ class _EmailFormState extends State<_EmailForm> with WidgetsBindingObserver {
   final input = TextEditingController();
   Timer? timer;
   String? error;
-  bool busy = false, active = true;
+  bool busy = false, active = true, reviewing = false;
   String t(String ko, String en) => widget.game.t(ko, en);
 
   @override
@@ -345,7 +369,7 @@ class _EmailFormState extends State<_EmailForm> with WidgetsBindingObserver {
       return;
     }
     FocusScope.of(context).unfocus();
-    run(() => session.send(input.text));
+    run(() => reviewing ? session.signInForReview(input.text) : session.send(input.text));
   }
 
   @override
@@ -391,6 +415,15 @@ class _EmailFormState extends State<_EmailForm> with WidgetsBindingObserver {
               borderSide: BorderSide(color: cyan, width: 2)),
           ),
         ),
+      ] else if (reviewing) ...[
+        Text(t('심사용 프로필은 일반 계정과 분리됩니다.',
+          'The review profile is separate from regular accounts.'), textAlign: TextAlign.center),
+        const SizedBox(height: 14),
+        TextField(controller: input, enabled: !busy, obscureText: true,
+          enableSuggestions: false, autocorrect: false,
+          decoration: InputDecoration(labelText: t('심사 코드', 'Review access code'),
+            border: const OutlineInputBorder()),
+          textInputAction: TextInputAction.go, onSubmitted: (_) => send()),
       ] else ...[
         Text(t('이메일을 연동하면 닉네임을 바꾸고 랭크 메뉴를 열 수 있어요.',
           'Link your email to change your nickname and access Rank.'), textAlign: TextAlign.center),
@@ -408,8 +441,16 @@ class _EmailFormState extends State<_EmailForm> with WidgetsBindingObserver {
       SizedBox(height: 48, width: double.infinity,
         child: busy ? const Center(child: CircularProgressIndicator(color: amber))
           : button(pending ? t('인증 상태 확인', 'Check verification')
-              : deleting ? t('인증 메일 보내기', 'Send verification email') : t('인증 링크 받기', 'Send link'),
+              : deleting ? t('인증 메일 보내기', 'Send verification email') : reviewing ? t('심사 로그인', 'Sign in for review') : t('인증 링크 받기', 'Send link'),
               pending ? () => run(session.check) : send, gold: true)),
+      if (!deleting && !pending) TextButton(
+        onPressed: busy ? null : () => setState(() {
+          input.clear();
+          error = null;
+          reviewing = !reviewing;
+        }),
+        child: Text(reviewing ? t('이메일 연동으로 돌아가기', 'Back to email linking')
+          : t('심사용 로그인', 'Google Play review access'))),
       if (pending) TextButton(onPressed: busy ? null : () => run(session.logout),
         child: Text(t('취소하고 다시 요청', 'Cancel and start over'))),
     ]);
