@@ -1,0 +1,46 @@
+name: Fate Defence signed AAB
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Optional release version (name+code)"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  BW_ACTION_TYPE: build
+
+jobs:
+  google_aab:
+    name: Build signed AAB only
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Build and verify signed AAB
+        env:
+          RELEASE_VERSION_INPUT: ${{ inputs.version }}
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          UPLOAD_STORE_PASSWORD: ${{ secrets.UPLOAD_STORE_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: bash tool/android/build.sh
+      - name: Keep the signed bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: fate-defence-aab
+          path: build/releases/fate_defence.aab
+          if-no-files-found: error
+          retention-days: 2
