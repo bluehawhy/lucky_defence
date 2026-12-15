@@ -228,15 +228,7 @@ class _EmailSession {
       builder: (_, __) => AlertDialog(
         backgroundColor: panel,
         title: Text(t('연동된 이메일', 'Linked email')),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(email ?? t('게스트 상태입니다.', 'You are a guest.')),
-          if (linked && id == account) ...[
-            const SizedBox(height: 16),
-            SizedBox(width: double.infinity, child: TextButton(
-              onPressed: () => Navigator.pop(ctx, 'delete'),
-              child: Text(t('계정 삭제', 'Delete account'), style: const TextStyle(color: red)))),
-          ],
-        ]),
+        content: Text(email ?? t('게스트 상태입니다.', 'You are a guest.')),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('닫기', 'Close'))),
           if (linked && id == account)
@@ -245,10 +237,6 @@ class _EmailSession {
       ),
     ));
     if (!context.mounted || !linked || id != account) return;
-    if (choice == 'delete') {
-      await _openAccountDeletion(context, game);
-      return;
-    }
     if (choice != 'logout') return;
     try {
       await logout();
@@ -369,7 +357,53 @@ Future<void> _openAccountDeletion(BuildContext context, GameData game) async {
             'Finish your battle and return to Settings from the lobby.')));
     return;
   }
-  if (!game.session.linked) {
+  final session = game.session;
+  if (session._deleting) return;
+  game.tap();
+  final account = session.id;
+  final token = session._device;
+  final email = session.email;
+  final linked = session.linked;
+  final action = linked ? t('삭제', 'Delete') : t('이메일 인증', 'Verify email');
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.all(16),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 410),
+        child: frame(SingleChildScrollView(
+          padding: const EdgeInsets.all(12),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            characterTile(game.character('H08'), side: 64),
+            const SizedBox(height: 8),
+            label(t('계정 삭제하겠습니까?', 'Delete your account?'), 25, amber),
+            if (linked && email != null)
+              Padding(padding: const EdgeInsets.only(top: 10), child: Text(email,
+                textAlign: TextAlign.center, style: const TextStyle(color: cyan, fontSize: 17))),
+            const SizedBox(height: 12),
+            Text(linked
+              ? t('연동 이메일, 닉네임, 행동력, 최고 기록과 이 기기의 연동 계정 기록이 삭제됩니다. 모든 기기에서 로그아웃되며 삭제한 기록은 복구할 수 없습니다.',
+                  'Your email, nickname, energy, best run and linked progress on this device will be permanently deleted. You will be signed out on all devices.')
+              : t('현재 게스트로 이용 중입니다. 연동한 계정을 삭제하려면 웹에서 이메일 인증을 먼저 진행해 주세요. 게스트 기록은 유지됩니다.',
+                  'You are playing as a guest. Verify your linked email on the web before deleting your account. Your guest progress will be kept.'),
+              textAlign: TextAlign.center, style: const TextStyle(color: cream, fontSize: 17, height: 1.4)),
+            const SizedBox(height: 20),
+            SizedBox(height: 52, child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Expanded(child: button(t('취소', 'Cancel'), () => Navigator.pop(ctx, false))),
+              const SizedBox(width: 10),
+              Expanded(child: press(action, () => Navigator.pop(ctx, true),
+                frame(Center(child: label(action, 19, linked ? cream : cyan)),
+                  fill: linked ? const Color(0xff872e45) : panel, trim: linked ? red : cyan))),
+            ])),
+          ]),
+        )),
+      ),
+    ),
+  );
+  if (confirmed != true || !context.mounted || session.id != account ||
+      session._device != token || game._battleOwner != null) return;
+  if (!linked) {
     try {
       if (await launchUrl(Uri.parse(_deleteAccountUrl), mode: LaunchMode.externalApplication)) return;
     } catch (_) {}
@@ -378,19 +412,6 @@ Future<void> _openAccountDeletion(BuildContext context, GameData game) async {
     }
     return;
   }
-  final account = game.session.id;
-  final token = game.session._device;
-  final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-    backgroundColor: panel,
-    title: Text(t('계정 영구 삭제', 'Permanently delete account')),
-    content: Text(t('연동한 이메일, 닉네임, 행동력, 최고 기록 및 모든 로그인 세션이 삭제됩니다. 복구할 수 없습니다. 이 기기에 저장된 연동 계정 기록도 삭제합니다.',
-      'Your linked email, nickname, energy, best run and all login sessions will be deleted permanently. Linked account progress on this device will also be cleared.')),
-    actions: [
-      TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('취소', 'Cancel'))),
-      FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('영구 삭제', 'Delete permanently'))),
-    ],
-  ));
-  if (confirmed != true || !context.mounted || game.session.id != account || game.session._device != token || !game.session.linked) return;
   try {
     await game.session.deleteAccount();
     if (context.mounted) await popup(context, t('계정 삭제', 'Delete account'),

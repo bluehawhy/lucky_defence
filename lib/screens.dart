@@ -332,10 +332,23 @@ class _NicknameEditorState extends State<_NicknameEditor> {
   }
 }
 
-class SettingsPage extends StatelessWidget {
+class SettingsPage extends StatefulWidget {
   const SettingsPage(this.game, {super.key});
   final GameData game;
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  final _scroll = ScrollController();
+  GameData get game => widget.game;
   String t(String ko,String en) => game.t(ko,en);
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
 
   Widget row(double w,Rect src,String title,String key,bool value,{List<String>? options}) {
     void change(bool v) {
@@ -349,7 +362,7 @@ class SettingsPage extends StatelessWidget {
       else if (value) const Icon(Icons.square_rounded, color: cream, size: 16),
     ]),pad:6,fill: options == null && value ? const Color(0xff008f9e) : panel,
        trim: options == null ? (value ? cyan : Colors.grey) : amber);
-    return Expanded(child: Row(children: [
+    return Row(children: [
       tile(game.atlas,src,side:w*.082), SizedBox(width:w*.024),
       Expanded(child: Align(alignment:Alignment.centerLeft, child:label(title,w*.051))),
       SizedBox(width: options == null ? w*.22 : w*.31, height:w*.087,
@@ -358,7 +371,53 @@ class SettingsPage extends StatelessWidget {
           onSelected:change,itemBuilder:(_)=>[
             for(final v in [false,true]) PopupMenuItem(value:v,child:Text(options[v?1:0])),
           ],child:control)),
-    ]));
+    ]);
+  }
+
+  Widget _settingsList(BuildContext context, double w) {
+    final linked = game.session.linked;
+    final remove = t('계정 삭제', 'Delete account');
+    final rows = [
+      row(w, const Rect.fromLTRB(582,900,625,941), t('배경 음악','Music'), 'music', game.music),
+      row(w, const Rect.fromLTRB(583,956,624,994), t('효과음','Sound'), 'sound', game.sound),
+      row(w, const Rect.fromLTRB(578,1007,629,1050), t('진동','Haptics'), 'vibration', game.vibration),
+      row(w, const Rect.fromLTRB(582,1061,625,1103), t('언어','Language'), 'english', game.english,
+        options: ['한국어','English']),
+      press(t('이메일 연동', 'Link email'), () => game.session.manage(context), Row(children: [
+        Icon(Icons.mail_outline, size: w*.082, color: cream),
+        SizedBox(width: w*.024),
+        Expanded(child: Align(alignment: Alignment.centerLeft,
+          child: label(t('이메일 연동', 'Email'), w*.051))),
+        SizedBox(width: w*.31, height: w*.087, child: frame(Center(
+          child: label(linked ? t('연동 완료', 'Linked') : t('연동하기', 'Link'),
+            w*.044, linked ? cyan : amber)), pad: 6)),
+      ])),
+      press(remove, () => _openAccountDeletion(context, game), Row(children: [
+        Icon(Icons.delete_outline, size: w*.082, color: red),
+        SizedBox(width: w*.024),
+        Expanded(child: Align(alignment: Alignment.centerLeft, child: label(remove, w*.051, red))),
+        Icon(Icons.chevron_right, color: red, size: w*.065),
+      ])),
+    ];
+    return LayoutBuilder(builder: (context, box) {
+      // Show five settings initially, with the sixth just below the fold.
+      final extent = math.max(48.0, box.maxHeight / 5);
+      return ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+        child: RawScrollbar(
+          controller: _scroll, thumbVisibility: true, thumbColor: amber, thickness: 3,
+          child: ListView.builder(
+            controller: _scroll, padding: EdgeInsets.symmetric(horizontal: w*.036),
+            itemCount: rows.length, itemExtent: extent,
+            itemBuilder: (_, index) => DecoratedBox(
+              decoration: BoxDecoration(border: index == 0 ? null :
+                const Border(top: BorderSide(color: steelLine))),
+              child: rows[index],
+            ),
+          ),
+        ),
+      );
+    });
   }
 
   @override
@@ -376,41 +435,16 @@ class SettingsPage extends StatelessWidget {
           const Spacer(),
           SizedBox(width:w*.09,child:tile(game.atlas,const Rect.fromLTRB(994,877,1018,1177),fit:BoxFit.fill)),
         ]),
-        Padding(padding:EdgeInsets.symmetric(horizontal:w*.052),child:frame(Padding(
-          padding:EdgeInsets.symmetric(horizontal:w*.036),
-          child:Column(children:[
-            row(w,const Rect.fromLTRB(582,900,625,941),t('배경 음악','Music'),'music',game.music),
-            const Divider(height:1,color:steelLine),
-            row(w,const Rect.fromLTRB(583,956,624,994),t('효과음','Sound'),'sound',game.sound),
-            const Divider(height:1,color:steelLine),
-            row(w,const Rect.fromLTRB(578,1007,629,1050),t('진동','Haptics'),'vibration',game.vibration),
-            const Divider(height:1,color:steelLine),
-            row(w,const Rect.fromLTRB(582,1061,625,1103),t('언어','Language'),'english',game.english,options:['한국어','English']),
-            const Divider(height:1,color:steelLine),
-            Expanded(child: press(t('이메일 연동', 'Link email'),
-              () => game.session.manage(context), Row(children: [
-                Icon(Icons.mail_outline, size: w*.082, color: cream),
-                SizedBox(width: w*.024),
-                Expanded(child: Align(alignment: Alignment.centerLeft,
-                  child: label(t('이메일 연동', 'Email'), w*.051))),
-                SizedBox(width: w*.31, height: w*.087, child: frame(Center(
-                  child: label(game.session.linked ? t('연동 완료', 'Linked') : t('연동하기', 'Link'),
-                    w*.044, game.session.linked ? cyan : amber)), pad: 6)),
-              ]))),
-          ])))),
+        Padding(padding: EdgeInsets.symmetric(horizontal: w*.052),
+          child: frame(_settingsList(context, w))),
       ])),
       Expanded(child:SizedBox(width:w,child:tile(game.atlas,const Rect.fromLTRB(518,1180,1019,1454),fit:BoxFit.fill))),
-      Padding(padding: EdgeInsets.symmetric(horizontal: w*.045), child: Row(children: [
-        Expanded(child: TextButton(onPressed: () => _openAccountDeletion(context, game),
-          child: Text(game.session.linked ? t('계정 삭제', 'Delete account')
-            : t('계정 삭제 안내', 'Account deletion'), style: const TextStyle(color: red)))),
-        if (adMobEnabled) Expanded(child: TextButton(onPressed: () async {
-          final message = await showAdPrivacyOptions();
-          if (message != null && context.mounted) {
-            await popup(context, t('광고 개인정보', 'Ad privacy'), Text(message));
-          }
-        }, child: Text(t('광고 개인정보', 'Ad privacy'), style: const TextStyle(color: cyan)))),
-      ])),
+      if (adMobEnabled) TextButton(onPressed: () async {
+        final message = await showAdPrivacyOptions();
+        if (message != null && context.mounted) {
+          await popup(context, t('광고 개인정보', 'Ad privacy'), Text(message));
+        }
+      }, child: Text(t('광고 개인정보', 'Ad privacy'), style: const TextStyle(color: cyan))),
       Padding(padding:EdgeInsets.symmetric(vertical:w*.014,horizontal:w*.045), child:SizedBox(
         height:w*.138,child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Expanded(child:artButton(game,const Rect.fromLTRB(540,1455,757,1525),'고객 지원','Help',() =>
