@@ -2,14 +2,12 @@
 set -euo pipefail
 : "${UPLOAD_KEYSTORE_BASE64:?}" "${UPLOAD_STORE_PASSWORD:?}" "${UPLOAD_KEY_ALIAS:?}" "${UPLOAD_KEY_PASSWORD:?}"
 version="${RELEASE_VERSION_INPUT:-}"
-if [[ -z "$version" ]]; then
-    name=$(awk '/^version:/ { split($2,v,"[+]"); print v[1]; exit }' pubspec.yaml)
-    version="$name+$(python3 -c 'import time; print(int(time.time()) - 1577836800)')"
-fi
-[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?\+([1-9][0-9]{0,9})$ ]] && ((BASH_REMATCH[2] <= 2100000000)) || {
-    echo 'Use a version such as 0.1.0+220000000 (version code up to 2100000000).' >&2
+if [[ -n "$version" && ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?\+[1-9][0-9]{0,9}$ ]]; then
+    echo 'Use a version such as 0.1.0+261215001.' >&2
     exit 2
-}
+fi
+name=$(awk '/^version:/ { split($2,v,"[+]"); print v[1]; exit }' pubspec.yaml)
+version=$(python3 tool/android/version.py "$name" "$version")
 echo "Building com.bluehawhy.fate_defence $version"
 # Install the Flutter Android toolchain before starting the Gradle JVM.
 sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"

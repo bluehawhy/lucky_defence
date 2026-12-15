@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Optional release version (name+code)"
+        description: "Optional version (e.g. 0.1.0+261215001). Blank uses KST YYMMDD + daily sequence."
         required: false
         type: string
         default: ""
