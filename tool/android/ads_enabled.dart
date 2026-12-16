@@ -1,48 +1,96 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
+
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:lucky_defence/startup_services.dart';
 
 const adMobEnabled = true;
 const _unit = String.fromEnvironment('ADMOB_ANDROID_BANNER_ID');
+const _privacyError =
+    '광고 개인정보 옵션을 열지 못했습니다. / Unable to open ad privacy options.';
 final _refresh = ValueNotifier<int>(0);
-Future<bool>? _consent;
+final _consent = AdStartupConsent(_requestConsent);
 Future<InitializationStatus>? _initialization;
+Future<String?>? _privacyChange;
 
-Future<bool> _checkConsent() => _consent ??= _requestConsent();
-Future<bool> _requestConsent() async {
-  try {
-    final completed = Completer<void>();
+void _logAdError(String operation, Object error) {
+  debugPrint('AdMob $operation: ${error.runtimeType}');
+}
+
+Future<bool> _requestConsent(bool Function() isCurrent) async {
+  // requestConsentInfoUpdate is async void in the SDK. Only this call receives
+  // a guarded zone so a missing platform channel cannot escape to the app.
+  final updated = await optionalSdkCall(() {
+    final result = Completer<bool>();
+    void finish(bool updated) {
+      if (!result.isCompleted) result.complete(updated);
+    }
+
     ConsentInformation.instance.requestConsentInfoUpdate(
       ConsentRequestParameters(),
-      () => ConsentForm.loadAndShowConsentFormIfRequired((_) {
-        if (!completed.isCompleted) completed.complete();
-      }),
-      (_) { if (!completed.isCompleted) completed.complete(); },
+      () => finish(true),
+      (_) => finish(false),
     );
-    await completed.future.timeout(const Duration(seconds: 30));
-    return await ConsentInformation.instance.canRequestAds();
-  } catch (_) {
+    return result.future.timeout(const Duration(seconds: 30));
+  }, (error, _) => _logAdError('consent update', error));
+  if (updated != true || !isCurrent()) return false;
+
+  try {
+    FormError? error;
+    await ConsentForm.loadAndShowConsentFormIfRequired(
+      (value) => error = value,
+    );
+    return error == null &&
+        isCurrent() &&
+        await ConsentInformation.instance.canRequestAds();
+  } catch (error) {
+    _logAdError('consent form', error);
     return false;
   }
 }
 
-Future<String?> showAdPrivacyOptions() async {
+Future<String?> showAdPrivacyOptions() => _privacyChange ??= _showPrivacy();
+
+Future<String?> _showPrivacy() async {
+  final pending = _consent.check();
+  _consent.beginPrivacyChange();
+  _refresh.value++;
   try {
-    await _checkConsent();
-    if (await ConsentInformation.instance.getPrivacyOptionsRequirementStatus() !=
+    // Finish any update already in flight, without letting it authorize ads.
+    await pending;
+    if (await ConsentInformation.instance
+            .getPrivacyOptionsRequirementStatus() !=
         PrivacyOptionsRequirementStatus.required) {
       return '현재 변경 가능한 광고 개인정보 옵션이 없습니다. / No ad privacy options are currently required.';
     }
-    final completed = Completer<FormError?>();
-    ConsentForm.showPrivacyOptionsForm((error) {
-      if (!completed.isCompleted) completed.complete(error);
-    });
-    final error = await completed.future;
-    _refresh.value++;
+    FormError? error;
+    await ConsentForm.showPrivacyOptionsForm((value) => error = value);
     return error?.message;
+  } catch (error) {
+    _logAdError('privacy options', error);
+    return _privacyError;
+  } finally {
+    _consent.endPrivacyChange();
+    _privacyChange = null;
+    _refresh.value++;
+  }
+}
+
+Future<void> _initializeAds() async {
+  final initialization = _initialization ??= MobileAds.instance.initialize();
+  try {
+    await initialization;
   } catch (_) {
-    return '광고 개인정보 옵션을 열지 못했습니다. / Unable to open ad privacy options.';
+    if (identical(_initialization, initialization)) _initialization = null;
+    rethrow;
+  }
+}
+
+Future<void> _disposeAd(Ad ad) async {
+  try {
+    await ad.dispose();
+  } catch (error) {
+    _logAdError('dispose', error);
   }
 }
 
@@ -52,7 +100,7 @@ class AdMobBanner extends StatefulWidget {
   State<AdMobBanner> createState() => _AdMobBannerState();
 }
 
-class _AdMobBannerState extends State<AdMobBanner> {
+class _AdMobBannerState extends State<AdMobBanner> with WidgetsBindingObserver {
   BannerAd? _ad;
   bool _ready = false;
   int _generation = 0;
@@ -63,50 +111,65 @@ class _AdMobBannerState extends State<AdMobBanner> {
   void initState() {
     super.initState();
     _refresh.addListener(_reload);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _ad == null) _reload();
   }
 
   void _reload() {
-    if (_width != null) unawaited(_load(_width!));
+    _debounce?.cancel();
+    if (mounted && _width != null) unawaited(_load(_width!));
   }
 
   Future<void> _load(int width) async {
+    if (!mounted || width != _width) return;
     final generation = ++_generation;
-    final old = _ad;
-    setState(() { _ad = null; _ready = false; });
-    old?.dispose();
-    if (_unit.isEmpty || !await _checkConsent() ||
-        !await ConsentInformation.instance.canRequestAds() ||
-        !mounted || generation != _generation) return;
+    bool current() => mounted && generation == _generation && width == _width;
+    _clearAd();
+    if (_unit.isEmpty || width < 320) return;
+
     try {
-      await (_initialization ??= MobileAds.instance.initialize());
-      final size = await AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(width);
-      if (size == null || !mounted || generation != _generation) return;
+      if (!await _consent.check() || !current()) return;
+      await _initializeAds();
+      if (!current()) return;
+      final size =
+          await AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(width);
+      if (size == null || !current()) return;
+      if (!await ConsentInformation.instance.canRequestAds() || !current())
+        return;
       final ad = BannerAd(
         adUnitId: _unit,
         size: size,
         request: const AdRequest(nonPersonalizedAds: true),
         listener: BannerAdListener(
           onAdLoaded: (ad) {
-            if (!mounted || generation != _generation || _ad != ad) return;
+            if (!current() || _ad != ad) return;
             setState(() => _ready = true);
           },
           onAdFailedToLoad: (ad, error) {
-            if (mounted && generation == _generation && _ad == ad) {
-              setState(() { _ad = null; _ready = false; });
-              ad.dispose();
-            }
+            if (current() && _ad == ad) _clearAd();
           },
         ),
       );
       _ad = ad;
       await ad.load();
-    } catch (_) {
-      if (mounted && generation == _generation) {
-        final failed = _ad;
-        setState(() { _ad = null; _ready = false; });
-        failed?.dispose();
-      }
+    } catch (error) {
+      _logAdError('banner', error);
+      if (current()) _clearAd();
     }
+  }
+
+  void _clearAd() {
+    final old = _ad;
+    if (old == null) return;
+    setState(() {
+      _ad = null;
+      _ready = false;
+    });
+    unawaited(_disposeAd(old));
   }
 
   @override
@@ -114,30 +177,39 @@ class _AdMobBannerState extends State<AdMobBanner> {
     _generation++;
     _debounce?.cancel();
     _refresh.removeListener(_reload);
-    _ad?.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    final ad = _ad;
+    if (ad != null) unawaited(_disposeAd(ad));
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (_, constraints) {
-    final width = constraints.maxWidth.isFinite ? constraints.maxWidth.floor() : 0;
-    if (width >= 320 && _width != width) {
-      _width = width;
-      _debounce?.cancel();
-      _debounce = Timer(const Duration(milliseconds: 250), () {
-        if (mounted) unawaited(_load(width));
-      });
-    }
-    final ad = _ad;
-    if (!_ready || ad == null || width < 320 || ad.size.width > width) {
-      return const SizedBox.shrink();
-    }
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Center(child: SizedBox(
-        width: ad.size.width.toDouble(), height: ad.size.height.toDouble(),
-        child: AdWidget(ad: ad),
-      )),
-    );
-  });
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (_, constraints) {
+      final width = constraints.maxWidth.isFinite
+          ? constraints.maxWidth.floor()
+          : 0;
+      if (_width != width) {
+        _width = width;
+        _debounce?.cancel();
+        _debounce = Timer(const Duration(milliseconds: 250), () {
+          if (mounted) unawaited(_load(width));
+        });
+      }
+      final ad = _ad;
+      if (!_ready || ad == null || width < 320 || ad.size.width > width) {
+        return const SizedBox.shrink();
+      }
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Center(
+          child: SizedBox(
+            width: ad.size.width.toDouble(),
+            height: ad.size.height.toDouble(),
+            child: AdWidget(key: ObjectKey(ad), ad: ad),
+          ),
+        ),
+      );
+    },
+  );
 }

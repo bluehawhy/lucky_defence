@@ -37,8 +37,16 @@ const red = Color(0xffff6967);
 
 void main() => runApp(const LuckyDefenseApp());
 
-class LuckyDefenseApp extends StatelessWidget {
+class LuckyDefenseApp extends StatefulWidget {
   const LuckyDefenseApp({super.key});
+
+  @override
+  State<LuckyDefenseApp> createState() => _LuckyDefenseAppState();
+}
+
+class _LuckyDefenseAppState extends State<LuckyDefenseApp> {
+  bool _lobbyReady = false;
+
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: '운명 방어대',
@@ -48,11 +56,15 @@ class LuckyDefenseApp extends StatelessWidget {
       colorScheme: ColorScheme.fromSeed(seedColor: amber, brightness: Brightness.dark),
       scaffoldBackgroundColor: bg,
     ),
-    home: const SkyHome(),
+    home: SkyHome(onLobbyReady: () {
+      if (mounted && adMobEnabled && !_lobbyReady) {
+        setState(() => _lobbyReady = true);
+      }
+    }),
     builder: (context, child) => adMobEnabled
       ? SafeArea(top: false, left: false, right: false, child: Column(children: [
           Expanded(child: child ?? const SizedBox.shrink()),
-          const AdMobBanner(),
+          if (_lobbyReady) const AdMobBanner(),
         ]))
       : child ?? const SizedBox.shrink(),
   );
@@ -122,7 +134,7 @@ class GameData extends ChangeNotifier {
       vibration = p.getBool('vibration') ?? true;
       english = p.getBool('english') ?? false;
     } catch (e) { debugPrint('Preferences: $e'); }
-    if (!disposed) audio.setMusic(music);
+    if (kIsWeb && !disposed) audio.setMusic(music);
   }
 
   late final session = _EmailSession(this);

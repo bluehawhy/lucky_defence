@@ -1,7 +1,8 @@
 part of 'main.dart';
 
 class SkyHome extends StatefulWidget {
-  const SkyHome({super.key});
+  const SkyHome({super.key, this.onLobbyReady});
+  final VoidCallback? onLobbyReady;
   @override
   State<SkyHome> createState() => _SkyHomeState();
 }
@@ -49,7 +50,13 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
       if (!mounted) return;
       setState(() => progress = 1);
       await Future<void>.delayed(const Duration(milliseconds: 400));
-      if (mounted) setState(() => ready = true);
+      if (!mounted) return;
+      setState(() => ready = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        widget.onLobbyReady?.call();
+        if (!kIsWeb) game.audio.setMusic(game.music);
+      });
     } catch (e) {
       debugPrint('Loading: $e');
       if (mounted) setState(() => failed = true);

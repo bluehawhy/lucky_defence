@@ -6,6 +6,8 @@ if [[ -n "$version" && ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?
     echo 'Use a version such as 0.1.0+261215001.' >&2
     exit 2
 fi
+# These tests are pure Dart and never touch the signing key or Play.
+dart tool/android/test_startup.dart
 name=$(awk '/^version:/ { split($2,v,"[+]"); print v[1]; exit }' pubspec.yaml)
 version=$(python3 tool/android/version.py "$name" "$version")
 echo "Building com.bluehawhy.fate_defence $version"
