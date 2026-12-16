@@ -6,12 +6,18 @@ on:
 permissions:
   contents: read
 
+env:
+  BW_ACTION_TYPE: build
+
 jobs:
   play_closed_inspect:
     name: Inspect Play tracks without publishing
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: List existing Play tracks and assigned version codes
         env:
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
