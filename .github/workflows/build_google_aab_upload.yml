@@ -29,6 +29,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Require an authorized dedicated Android device before building
+        env:
+          FATE_ANDROID_SMOKE_SERIAL: ${{ vars.FATE_ANDROID_SMOKE_SERIAL }}
+        run: |
+          test -n "$FATE_ANDROID_SMOKE_SERIAL" || { echo "No release QA device. Use the signed-AAB workflow and run its QA kit first."; exit 1; }
+          test "$(adb -s "$FATE_ANDROID_SMOKE_SERIAL" get-state)" = device
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -55,6 +61,12 @@ jobs:
           path: build/releases/fate_defence.aab
           if-no-files-found: error
           retention-days: 2
+      - name: Require the installed release to reach and stay in its lobby
+        env:
+          FATE_ANDROID_SMOKE_SERIAL: ${{ vars.FATE_ANDROID_SMOKE_SERIAL }}
+        run: |
+          bash tool/android/make_qa_kit.sh
+          python3 tool/android/launch_gate.py --serial "$FATE_ANDROID_SMOKE_SERIAL" --kit build/releases/launch-qa
       - name: Upload to Google Play internal only
         env:
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}

@@ -105,6 +105,21 @@ class AndroidLauncherTest(unittest.TestCase):
     def test_test_admob_build_keeps_the_same_launcher(self):
         self.check_launcher(True)
 
+    def test_release_adds_workmanager_reflection_keep_rules(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result, main = prepare_android(Path(tmp), ads=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            app = main.parent.parent
+            gradle = (app / "build.gradle.kts").read_text()
+            self.assertRegex(
+                gradle, r'release\s*\{[^}]*proguardFiles\("fate-workmanager\.pro"\)',
+            )
+            rules = (app / "fate-workmanager.pro").read_text()
+            self.assertEqual(rules, (REPO / "tool/android/fate-workmanager.pro").read_text())
+            self.assertNotIn("-dontshrink", rules)
+            for name in ("WorkDatabase", "WorkDatabase_Impl"):
+                self.assertRegex(rules, rf"-keep class androidx\.work\.impl\.{name}\s*\{{\s*<init>\(\);")
+
     def test_missing_branded_image_does_not_leave_flutter_placeholder(self):
         with tempfile.TemporaryDirectory() as tmp:
             result, _ = prepare_android(Path(tmp), omit="mipmap-mdpi/ic_launcher.png")

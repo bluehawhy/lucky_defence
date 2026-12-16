@@ -37,9 +37,18 @@ if source.count("buildTypes {") != 1 or source.count('signingConfigs.getByName("
     raise SystemExit("Flutter signing template changed. Refusing a debug-signed release.")
 source = re.sub(r'^\s*//.*(?:signing|debug keys).*$', '', source, flags=re.MULTILINE)
 source = source.replace("buildTypes {", signing + "\n    buildTypes {")
-source = source.replace('signingConfigs.getByName("debug")', 'signingConfigs.getByName("upload")')
+# Keep Flutter's release shrinking and defaults; supplement them with a
+# narrow rule for WorkManager's reflection during native process startup.
+source = source.replace(
+    'signingConfigs.getByName("debug")',
+    'signingConfigs.getByName("upload")\n            proguardFiles("fate-workmanager.pro")',
+    1,
+)
 source = source.replace("minSdk = flutter.minSdkVersion", "minSdk = maxOf(24, flutter.minSdkVersion)")
 gradle.write_text(source)
+shutil.copyfile(
+    Path(__file__).with_name("fate-workmanager.pro"), app / "fate-workmanager.pro",
+)
 
 main = app / "src/main"
 manifest = main / "AndroidManifest.xml"

@@ -75,6 +75,14 @@ def main():
     bundle = Path("build/releases/fate_defence.aab")
     version = bundle.with_name("version.txt").read_text().strip()
     expected = version.split("+")[1]
+    receipt_path = bundle.parent / "launch-qa/launch-check.json"
+    try:
+        receipt = json.loads(receipt_path.read_text())
+        if receipt != {"result": "passed", "versionCode": expected,
+                       "aabSha256": hashlib.sha256(bundle.read_bytes()).hexdigest()}:
+            raise ValueError("release mismatch")
+    except (OSError, ValueError):
+        raise SystemExit("No matching device launch check for this exact AAB. Not uploading.") from None
     edit = call("POST", ROOT, {})
     path = ROOT + "/" + quote(edit["id"], safe="")
     committing = False

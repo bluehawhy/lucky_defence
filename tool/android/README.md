@@ -14,6 +14,20 @@
 
 빌드 때마다 비어 있는 체크아웃에서 설치된 Flutter SDK로 Android 호스트를 생성한다. 패키지명과 서명 템플릿이 달라지면 중단한다. 빌드용 시크릿 5개는 서버의 프로젝트 설정에서 관리한다. 키 파일은 저장소에 올리지 않는다.
 
+## Android 첫 실행과 R8
+
+AndroidX Startup은 Flutter 화면보다 먼저 WorkManager를 시작한다.
+광고 SDK의 WorkManager 2.7.0 / Room 2.2.5 조합은 생성된
+`WorkDatabase_Impl`을 이름으로 찾고 기본 생성자를 호출한다.
+릴리스 빌드의 R8 최적화는 유지하고 `fate-workmanager.pro`로 이 반사 호출에
+필요한 두 클래스와 생성자만 보존한다.
+
+생성 호스트의 연결은 다음 명령으로 확인한다.
+
+```bash
+python3 -B -m unittest discover -s test -p test_android_launcher.py
+```
+
 ## 시작 단계 회귀 테스트
 
 `dart tool/android/test_startup.dart`은 오프라인·동의 SDK 오류, 늦은 동의 응답,
@@ -21,3 +35,21 @@
 버전을 예약하기 전에 이 테스트를 실행한다. 실제 Android 실행 검증은 별도로
 AAB에서 기기별 APK를 생성해 새로 설치하고, 광고를 사용할 수 없는 환경에서도
 로비 진입과 앱 유지 여부를 확인한다.
+
+## 출시 전 실제 Android 시작 검사
+
+서명 AAB 빌드는 같은 AAB에서 테스트용 키로 만든 APK, AAB/APK 해시 및
+검사 스크립트를 `fate-defence-launch-qa.zip`에 넣는다. 출시할 파일은
+기존 업로드 키로 서명된 **AAB**이며 QA APK는 재배포하지 않는다.
+이미 운명방어대가 설치된 단말을 변경하지 않으므로, 별도의 테스트 단말
+(또는 앱이 없는 전용 에뮬레이터)에서 압축을 풀고 아래를 실행한다.
+
+    adb devices
+    python launch_gate.py --serial <adb-serial>
+
+설치 버전, 15초 내 로비 프레임, 10초간 동일 프로세스 생존과 마지막
+포그라운드 상태가 확인돼야 해당 AAB 해시의 검사 결과가 생성된다.
+실패 시 앱의 기존 데이터를 삭제하거나 재설치하지 않는다.
+수동 Play 업로드도 검사 결과와 업로드하려는 AAB 해시가 일치할 때만 진행한다.
+자동 내부 업로드 워크플로는 전용 ADB 단말의 시리얼을
+`FATE_ANDROID_SMOKE_SERIAL`에 설정해야 하고, 검사 실패 시 업로드하지 않는다.

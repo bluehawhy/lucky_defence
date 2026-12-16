@@ -54,6 +54,10 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
       setState(() => ready = true);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        // Queried by the host-side release gate; no account data and no upload.
+        if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+          debugPrint('FATE_STARTUP_LOBBY_READY');
+        }
         widget.onLobbyReady?.call();
         if (!kIsWeb) game.audio.setMusic(game.music);
       });

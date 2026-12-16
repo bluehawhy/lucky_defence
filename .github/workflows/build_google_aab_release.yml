@@ -40,10 +40,19 @@ jobs:
           UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
           UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
         run: bash tool/android/build.sh
+      - name: Make a QA APK from the exact signed AAB
+        run: bash tool/android/make_qa_kit.sh
       - name: Keep the signed bundle
         uses: actions/upload-artifact@v4
         with:
           name: fate-defence-aab
           path: build/releases/fate_defence.aab
+          if-no-files-found: error
+          retention-days: 2
+      - name: Keep the real-device launch kit
+        uses: actions/upload-artifact@v4
+        with:
+          name: fate-defence-launch-qa
+          path: build/releases/fate-defence-launch-qa.zip
           if-no-files-found: error
           retention-days: 2
