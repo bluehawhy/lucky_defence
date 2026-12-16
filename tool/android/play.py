@@ -47,10 +47,7 @@ def token():
         raise SystemExit(f"Service account authentication failed (HTTP {exc.code})") from None
 
 
-def main():
-    mode = sys.argv[1]
-    if mode not in ("check", "draft", "completed"):
-        raise SystemExit("Invalid Play operation")
+def client():
     access = token()
     def call(method, path, data=None):
         media = isinstance(data, bytes)
@@ -69,6 +66,14 @@ def main():
                 message = ""
             raise SystemExit(f"Play {method} {path.split('?')[0]} failed (HTTP {exc.code}): {message}") from None
 
+    return call
+
+
+def main():
+    mode = sys.argv[1]
+    if mode not in ("check", "draft", "completed"):
+        raise SystemExit("Invalid Play operation")
+    call = client()
     if mode == "check":
         print(f"OAuth authentication succeeded for {ACCOUNT}. No edit created.")
         return

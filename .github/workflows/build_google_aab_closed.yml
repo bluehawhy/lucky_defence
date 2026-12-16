@@ -1,0 +1,69 @@
+name: Fate Defence Google Play closed test
+
+on:
+  workflow_dispatch:
+    inputs:
+      closed_track:
+        description: "Exact existing closed track identifier from the Play tracking check."
+        required: true
+        type: string
+      anchor_version:
+        description: "An existing version code that uniquely identifies this closed track."
+        required: true
+        type: string
+      version:
+        description: "Optional release version. Blank allocates the next KST version."
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  BW_ACTION_TYPE: build
+
+jobs:
+  google_aab_closed:
+    name: Build signed AAB and submit only to the verified closed track
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify intended track before building
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          PLAY_CLOSED_TRACK: ${{ inputs.closed_track }}
+          PLAY_CLOSED_ANCHOR: ${{ inputs.anchor_version }}
+        run: python3 tool/android/play_closed.py preflight "$PLAY_CLOSED_TRACK" "$PLAY_CLOSED_ANCHOR"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Build and verify signed AAB
+        env:
+          ADMOB_ANDROID_APP_ID: ${{ vars.ADMOB_ANDROID_APP_ID }}
+          ADMOB_ANDROID_BANNER_ID: ${{ vars.ADMOB_ANDROID_BANNER_ID }}
+          ADMOB_TEST_ADS: ${{ vars.ADMOB_TEST_ADS }}
+          RELEASE_VERSION_INPUT: ${{ inputs.version }}
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          UPLOAD_STORE_PASSWORD: ${{ secrets.UPLOAD_STORE_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: bash tool/android/build.sh
+      - name: Keep the exact signed bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: fate-defence-closed-aab
+          path: build/releases/fate_defence.aab
+          if-no-files-found: error
+          retention-days: 2
+      - name: Submit only to the verified closed track; never replace a review in progress
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          PLAY_CLOSED_TRACK: ${{ inputs.closed_track }}
+          PLAY_CLOSED_ANCHOR: ${{ inputs.anchor_version }}
+        run: python3 tool/android/play_closed.py submit "$PLAY_CLOSED_TRACK" "$PLAY_CLOSED_ANCHOR"
