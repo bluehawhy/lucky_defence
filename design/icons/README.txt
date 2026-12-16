@@ -11,9 +11,11 @@ Toss
 
 Android
 GooglePlay-512.png는 스토어 등록용이다.
-res 폴더 안의 리소스를 android/app/src/main/res에 병합한다.
-매니페스트의 android:icon은 @mipmap/ic_launcher로 설정한다.
+Android 배포 준비 스크립트가 res를 android/app/src/main/res에 병합한다.
+매니페스트의 android:icon과 android:roundIcon이 @mipmap/ic_launcher를 가리킨다.
 API 26 이상은 전경과 배경을 분리한 적응형, 이전 버전은 일반 아이콘을 사용한다.
+API 33 이상의 테마 아이콘은 기존 그림의 전경 실루엣을 사용한다.
+생성 리소스 검증은 python3 -B -m unittest discover -s test -p test_android_launcher.py.
 밀도별 일반 크기는 48, 72, 96, 144, 192px이고 각 레이어는 108, 162, 216, 324, 432px다.
 
 iPhone

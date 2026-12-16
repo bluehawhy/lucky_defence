@@ -49,7 +49,26 @@ if 'android:label="fate_defence"' not in xml:
 xml = xml.replace('android:label="fate_defence"', 'android:label="운명방어대" android:allowBackup="false"')
 xml = xml.replace("<application", '<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.VIBRATE"/>\n    <application', 1)
 xml = xml.replace("<activity", '<activity android:screenOrientation="portrait"', 1)
-xml = xml.replace("@mipmap/ic_launcher", "@drawable/fate_launcher")
+launcher_icon = 'android:icon="@mipmap/ic_launcher"'
+round_icon = 'android:roundIcon="@mipmap/ic_launcher"'
+if xml.count(launcher_icon) != 1:
+    raise SystemExit("Unexpected Flutter launcher icon.")
+if "android:roundIcon=" in xml:
+    xml = re.sub(r'android:roundIcon="[^"]+"', round_icon, xml, count=1)
+else:
+    xml = xml.replace(launcher_icon, f"{launcher_icon} {round_icon}", 1)
+
+# Install the existing guardian/die artwork used by the public web app.
+icons = Path(__file__).resolve().parents[2] / "design/icons/Android/res"
+required_icons = [icons / "mipmap-anydpi-v26/ic_launcher.xml"]
+for density in ("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"):
+    required_icons.extend(
+        icons / f"mipmap-{density}/ic_launcher{layer}.png"
+        for layer in ("", "_background", "_foreground")
+    )
+if not all(icon.is_file() for icon in required_icons):
+    raise SystemExit("Incomplete Fate Defence launcher icon resources.")
+shutil.copytree(icons, main / "res", dirs_exist_ok=True)
 admob_app_id = os.environ.get("ADMOB_ANDROID_APP_ID", "")
 admob_banner_id = os.environ.get("ADMOB_ANDROID_BANNER_ID", "")
 if os.environ.get("ADMOB_TEST_ADS") == "1":
@@ -68,7 +87,6 @@ if admob_app_id or admob_banner_id:
     shutil.copyfile(Path(__file__).with_name("ads_enabled.dart"), Path("lib/ads.dart"))
     print("AdMob Android SDK enabled (test IDs)" if os.environ.get("ADMOB_TEST_ADS") == "1" else "AdMob Android SDK enabled")
 manifest.write_text(xml)
-shutil.copyfile(Path(__file__).with_name("fate_launcher.xml"), main / "res/drawable/fate_launcher.xml")
 
 props = Path("android/gradle.properties")
 props.write_text(re.sub(r"(?m)^org.gradle.jvmargs=.*$", "", props.read_text()) + """
