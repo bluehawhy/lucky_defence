@@ -5,7 +5,8 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tool/android"))
-from play_closed import ROOT, process
+from urllib.parse import quote
+from play_closed import ROOT, FATE_CLOSED_TRACK, process
 
 
 def track(name, codes, status="completed"):
@@ -19,7 +20,7 @@ class ClosedPlayTests(unittest.TestCase):
         self.bundle = Path(tmp.name) / "fate_defence.aab"
         self.bundle.write_bytes(b"test-aab")
         self.bundle.with_name("version.txt").write_text("0.1.0+261216007")
-        self.tracks = [track("qa", ["261216005"]), track("closed-test", ["261216003"]),
+        self.tracks = [track("qa", ["261216005"]), track(FATE_CLOSED_TRACK, ["261216003"]),
                        track("beta", []), track("production", [])]
         self.calls = []
         self.commit_fail = False
@@ -38,13 +39,13 @@ class ClosedPlayTests(unittest.TestCase):
             raise SystemExit("Changes already in review")
         return {}
 
-    def submit(self, target="closed-test", anchor="261216003"):
+    def submit(self, target=FATE_CLOSED_TRACK, anchor="261216003"):
         process(self.play, "submit", target, anchor, self.bundle, lambda _: None)
 
     def test_only_named_closed_track_is_changed_and_review_guard_is_exact(self):
         self.submit()
         updates = [(path, data) for method, path, data in self.calls if method == "PUT"]
-        self.assertEqual([p for p, _ in updates], [ROOT + "/temporary/tracks/closed-test"])
+        self.assertEqual([p for p, _ in updates], [ROOT + "/temporary/tracks/" + quote(FATE_CLOSED_TRACK, safe="")])
         self.assertEqual(updates[0][1]["releases"][0]["versionCodes"], ["261216007"])
         self.assertEqual([p for _, p, _ in self.calls if ":commit" in p],
                          [ROOT + "/temporary:commit?changesInReviewBehavior=ERROR_IF_IN_REVIEW"])
@@ -52,7 +53,7 @@ class ClosedPlayTests(unittest.TestCase):
     def test_inspect_and_preflight_discard_without_committing(self):
         for mode in ("inspect", "preflight"):
             self.calls.clear()
-            process(self.play, mode, "closed-test", "261216003", report=lambda _: None)
+            process(self.play, mode, FATE_CLOSED_TRACK, "261216003", report=lambda _: None)
             self.assertEqual([m for m, _, _ in self.calls], ["POST", "GET", "DELETE"])
 
     def test_mismatched_wrong_scope_or_non_unique_anchor_never_uploads(self):
@@ -61,14 +62,14 @@ class ClosedPlayTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 self.submit(name)
             self.assertEqual([m for m, _, _ in self.calls], ["POST", "GET", "DELETE"])
-        self.tracks.append(track("other-closed", ["261216003"]))
+        self.tracks.append(track(FATE_CLOSED_TRACK, ["261216003"]))
         self.calls.clear()
         with self.assertRaises(SystemExit):
             self.submit()
         self.assertEqual([m for m, _, _ in self.calls], ["POST", "GET", "DELETE"])
 
     def test_draft_pending_closed_release_is_preserved(self):
-        self.tracks[1] = track("closed-test", ["261216003"], "draft")
+        self.tracks[1] = track(FATE_CLOSED_TRACK, ["261216003"], "draft")
         with self.assertRaisesRegex(SystemExit, "draft/staged/halted"):
             self.submit()
         self.assertEqual([m for m, _, _ in self.calls], ["POST", "GET", "DELETE"])

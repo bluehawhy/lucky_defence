@@ -58,7 +58,7 @@ AAB에서 기기별 APK를 생성해 새로 설치하고, 광고를 사용할 �
 
 1. `play_closed_inspect.yml`에서 Play 트랙 ID와 버전 코드를 확인한다. 임시 편집만
    만들었다가 삭제하며 출시나 설정 변경을 커밋하지 않는다.
-2. `build_google_aab_closed.yml`을 선택한다. 검증한 기존 비공개 트랙 ID와 그
+2. `build_google_aab_closed.yml`을 선택한다. 검증한 비공개 트랙 ID(현재 `비공개테스트`)와 그
    트랙을 유일하게 식별하는 기존 버전 코드(anchor)를 지정한다. 내부·공개·프로덕션
    트랙 ID, 중복 anchor, 초안/중지/부분 출시 상태에는 제출하지 않는다.
 3. 새 AAB를 서명하고 Play가 반환한 SHA-256과 버전을 확인한다. Google의

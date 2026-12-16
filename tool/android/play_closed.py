@@ -8,15 +8,12 @@ from urllib.parse import quote
 
 from play import PACKAGE, ROOT, client
 
-# The API lists default/open/internal aliases alongside custom closed tracks.
-RESERVED = {"production", "open", "beta", "internal", "qa"}
+# Exact existing closed track confirmed by Play. Do not accept aliases or arbitrary names.
+FATE_CLOSED_TRACK = "비공개테스트"
 
 
 def custom_closed(name):
-    # No other form factors or special API aliases. "alpha" is closed on Play.
-    return (isinstance(name, str) and name.casefold() not in RESERVED
-            and re.fullmatch(r"[a-zA-Z0-9_.-]{1,100}", name) is not None
-            and name not in {".", ".."})
+    return name == FATE_CLOSED_TRACK
 
 
 def version_codes(track):
