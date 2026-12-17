@@ -57,7 +57,10 @@ if 'android:label="fate_defence"' not in xml:
     raise SystemExit("Unexpected Flutter application label")
 xml = xml.replace('android:label="fate_defence"', 'android:label="운명방어대" android:allowBackup="false"')
 xml = xml.replace("<application", '<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.VIBRATE"/>\n    <application', 1)
-xml = xml.replace("<activity", '<activity android:screenOrientation="portrait"', 1)
+# Keep Flutter's responsive activity defaults. The game keeps its centered
+# portrait board, not a native orientation lock, in landscape and split screen.
+if re.search(r'android:(?:screenOrientation|resizeableActivity|minAspectRatio|maxAspectRatio)\s*=', xml):
+    raise SystemExit("Unexpected orientation or window-size restriction in Flutter Android template.")
 launcher_icon = 'android:icon="@mipmap/ic_launcher"'
 round_icon = 'android:roundIcon="@mipmap/ic_launcher"'
 if xml.count(launcher_icon) != 1:

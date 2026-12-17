@@ -48,7 +48,7 @@ android {
 """
 
 
-def prepare_android(work, *, ads=False, omit=None):
+def prepare_android(work, *, ads=False, omit=None, orientation_locked=False):
     shutil.copytree(REPO / RESOURCES, work / RESOURCES)
     shutil.copytree(REPO / "tool/android", work / "tool/android")
     shutil.copytree(REPO / "lib", work / "lib")
@@ -59,7 +59,11 @@ def prepare_android(work, *, ads=False, omit=None):
     bin_dir = work / "bin"
     bin_dir.mkdir()
     flutter = bin_dir / "flutter"
-    flutter.write_text(f"#!{sys.executable}\n{FLUTTER_TEMPLATE}")
+    template = FLUTTER_TEMPLATE
+    if orientation_locked:
+        template = template.replace('android:name=".MainActivity"',
+                                    'android:name=".MainActivity" android:screenOrientation="portrait"')
+    flutter.write_text(f"#!{sys.executable}\n{template}")
     flutter.chmod(0o700)
     env = {key: value for key, value in os.environ.items() if not key.startswith("ADMOB_")}
     env["PATH"] = str(bin_dir) + os.pathsep + env["PATH"]
@@ -73,6 +77,21 @@ def prepare_android(work, *, ads=False, omit=None):
 
 
 class AndroidLauncherTest(unittest.TestCase):
+    def test_android_host_keeps_responsive_defaults(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result, main = prepare_android(Path(tmp))
+            self.assertEqual(result.returncode, 0, result.stderr)
+            xml = ET.parse(main / "AndroidManifest.xml")
+            for element in (xml.find("application"), xml.find("application/activity")):
+                for attr in ("screenOrientation", "resizeableActivity", "minAspectRatio", "maxAspectRatio"):
+                    self.assertNotIn(ANDROID + attr, element.attrib)
+
+    def test_android_host_rejects_a_new_template_orientation_lock(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            result, _ = prepare_android(Path(tmp), orientation_locked=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("orientation or window-size restriction", result.stderr)
+
     def check_launcher(self, ads):
         with tempfile.TemporaryDirectory() as tmp:
             result, main = prepare_android(Path(tmp), ads=ads)

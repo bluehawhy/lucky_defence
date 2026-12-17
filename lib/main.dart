@@ -35,7 +35,15 @@ const amber = Color(0xffffce69);
 const cyan = Color(0xff44e3e2);
 const red = Color(0xffff6967);
 
-void main() => runApp(const LuckyDefenseApp());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Match the Android 15+ default on older Android versions as well. Do not
+  // set legacy status/navigation bar colors or opt out in native themes.
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+  }
+  runApp(const LuckyDefenseApp());
+}
 
 class LuckyDefenseApp extends StatefulWidget {
   const LuckyDefenseApp({super.key});
@@ -64,7 +72,8 @@ class _LuckyDefenseAppState extends State<LuckyDefenseApp> {
     builder: (context, child) => adMobEnabled
       ? SafeArea(top: false, left: false, right: false, child: Column(children: [
           Expanded(child: child ?? const SizedBox.shrink()),
-          if (_lobbyReady) const AdMobBanner(),
+          if (_lobbyReady)
+            const SafeArea(top: false, bottom: false, child: AdMobBanner()),
         ]))
       : child ?? const SizedBox.shrink(),
   );
