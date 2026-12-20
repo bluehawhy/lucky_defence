@@ -17,6 +17,8 @@ import 'combat.dart';
 import 'music.dart';
 
 part 'units.dart';
+part 'lore.dart';
+part 'summon_guide.dart';
 part 'pixel.dart';
 part 'screens.dart';
 part 'privacy.dart';

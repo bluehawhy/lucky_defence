@@ -111,17 +111,6 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
         ])),
   ]);
 
-  Widget _unitEntry(Rank rank, AllySpec unit) {
-    final attack = rank.attacks[unit.spriteId]!;
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: characterTile(game.character(unit.spriteId), side: 42),
-      title: Text(unit.label(game)),
-      subtitle: Text('${groupName(game, unit.weapon)}\n'
-          '${attack.label(game)}  ·  ${t("강화", "Upgrade")} +${attack.bonus}'),
-    );
-  }
-
   bool checkingAccess = false;
 
   Future<void> withEmail(VoidCallback action) async {
@@ -142,24 +131,7 @@ class _SkyHomeState extends State<SkyHome> with WidgetsBindingObserver {
 
   void summonGuide() {
     game.tap();
-    popup(context, t('소환','Summon'),
-      Column(children: [
-        Text(t('전투 중 20골드로 아군 1기를 소환합니다. 같은 종류·등급 3기를 조합하면 다음 등급 1기가 무작위로 나옵니다.',
-          'Summon one ally for 20 gold in battle. Merge three identical allies of the same rank for a random ally one rank higher.')),
-        const SizedBox(height: 9),
-        Text(t('보호막을 먼저 깎고, 남은 피해에서 방어력을 뺀 뒤 크기별 배율을 적용합니다.','Shields absorb first, then armor and size apply.')),
-        const SizedBox(height: 6),
-        sizeGuide(game),
-        for (final rank in Rank.values) ...[
-          const Divider(),
-          label('${rankName(game, rank)}  ${rank.chance}  ·  ${game.t("각", "each")} ${rank.individualChance}', 18, rank.color),
-          for (final unit in rank.units) _unitEntry(rank, unit),
-        ],
-        SizedBox(height: 55, child: button(t('생존 전투 시작','Start battle'), () {
-          Navigator.pop(context);
-          startBattle();
-        }, gold: true)),
-      ]));
+    _showSummonGuide(context, game, onStart: startBattle);
   }
 
   void editNickname() => withEmail(() {

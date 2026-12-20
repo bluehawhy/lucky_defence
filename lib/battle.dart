@@ -391,9 +391,12 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     modal = true;
     await popup(context,heroName(game,hero),Column(children:[
       characterTile(game.character(hero.spriteId), side: 96),
+      label(hero.faction.title(game), 17, hero.faction.accent),
       Text(heroAttackLabel(game, hero)),
       Text(ability(game,hero)), const SizedBox(height: 12),
       Text(t('12시 고정 영웅 · 소환 및 조합 제외','Fixed hero · Cannot summon or merge'),style:const TextStyle(color:amber)),
+      const Divider(),
+      Text(_heroStory(game, hero), style: const TextStyle(color: cream, height: 1.4)),
     ]));
     modal = false;
   }

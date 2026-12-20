@@ -42,17 +42,9 @@ class _HeroBanner extends StatelessWidget {
 
   Future<void> showHeroes(BuildContext context) async {
     game.tap();
-    final t = game.t;
     onGuideVisibilityChanged?.call(true);
     try {
-      await popup(context, t('영웅 ${heroes.length}종', '${heroes.length} heroes'), Column(children: [
-        Text(t('전투 시작 시 한 명이 12시에 배치됩니다. 소환 및 조합 대상에서 제외됩니다.',
-            'One hero guards the north at the start. Heroes cannot be summoned or merged.')),
-        for (final hero in heroes) ListTile(
-          leading: characterTile(game.character(hero.spriteId), side: 45),
-          title: Text(heroName(game, hero)),
-          subtitle: Text('${heroAttackLabel(game, hero)}\n${ability(game, hero)}')),
-      ]));
+      await _showSummonGuide(context, game);
     } finally {
       onGuideVisibilityChanged?.call(false);
     }
