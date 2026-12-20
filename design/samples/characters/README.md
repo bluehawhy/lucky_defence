@@ -1,8 +1,8 @@
 # 운명 방어대 캐릭터 도감
 
-각 그림을 누르면 투명 PNG 원본을 열 수 있습니다. 같은 번호의 [게임용 WebP](../../../assets/sprites/characters)를 전장과 초상화에 공통으로 사용합니다.
+각 그림을 누르면 투명 이미지을 열 수 있습니다. 같은 번호의 [게임용 WebP](../../../assets/sprites/characters)를 전장과 초상화에 공통으로 사용합니다.
 
-## 소환 유닛 10종
+## 소환 유닛 14종
 
 ### 개척단
 
@@ -21,6 +21,12 @@
 | S05 · 가시 추적자 | S06 · 포자 투척수 | S08 · 유영 날개 |
 |:---:|:---:|:---:|
 | [<img src="S05.png" width="150" alt="가시 추적자">](S05.png) | [<img src="S06.png" width="150" alt="포자 투척수">](S06.png) | [<img src="S08.png" width="150" alt="유영 날개">](S08.png) |
+
+### 유랑단
+
+| S11 · 고철 총잡이 | S12 · 균열 암살자 | S13 · 황야 폭격수 | S14 · 유랑 비행선 |
+|:---:|:---:|:---:|:---:|
+| [<img src="../../../assets/sprites/characters/S11.webp" width="150" alt="고철 총잡이">](../../../assets/sprites/characters/S11.webp) | [<img src="../../../assets/sprites/characters/S12.webp" width="150" alt="균열 암살자">](../../../assets/sprites/characters/S12.webp) | [<img src="../../../assets/sprites/characters/S13.webp" width="150" alt="황야 폭격수">](../../../assets/sprites/characters/S13.webp) | [<img src="../../../assets/sprites/characters/S14.webp" width="150" alt="유랑 비행선">](../../../assets/sprites/characters/S14.webp) |
 
 ## 영웅 22종
 

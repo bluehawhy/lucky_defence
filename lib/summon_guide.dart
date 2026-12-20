@@ -33,10 +33,7 @@ Future<void> _showSummonGuide(BuildContext context, GameData game,
                 icon: const Icon(Icons.close, color: cream),
               ),
             ]),
-            Expanded(child: TabBarView(children: [
-              _HeroGuide(game),
-              _UnitGuide(game),
-            ])),
+            Expanded(child: _FactionGuide(game)),
             if (onStart != null)
               SizedBox(height: 50, child: button(
                 t('생존 전투 시작', 'Start battle'),
@@ -55,26 +52,20 @@ Future<void> _showSummonGuide(BuildContext context, GameData game,
 
 const _guideText = TextStyle(fontSize: 15, height: 1.38, color: cream);
 
-class _HeroGuide extends StatefulWidget {
-  const _HeroGuide(this.game);
+class _FactionGuide extends StatefulWidget {
+  const _FactionGuide(this.game);
   final GameData game;
 
   @override
-  State<_HeroGuide> createState() => _HeroGuideState();
+  State<_FactionGuide> createState() => _FactionGuideState();
 }
 
-class _HeroGuideState extends State<_HeroGuide> with AutomaticKeepAliveClientMixin<_HeroGuide> {
+class _FactionGuideState extends State<_FactionGuide> {
   Faction selected = Faction.frontier;
 
   @override
-  bool get wantKeepAlive => true;
-
-  @override
   Widget build(BuildContext context) {
-    super.build(context);
     final game = widget.game;
-    final t = game.t;
-    final members = heroes.where((hero) => hero.faction == selected);
     return Column(children: [
       Row(children: [
         for (final faction in Faction.values)
@@ -98,60 +89,80 @@ class _HeroGuideState extends State<_HeroGuide> with AutomaticKeepAliveClientMix
             )),
           )),
       ]),
-      Expanded(child: ListView(
-        key: PageStorageKey<Faction>(selected),
-        primary: false,
-        padding: const EdgeInsets.all(6),
-        children: [
-          Text(t('전투마다 무작위 영웅 한 명이 12시를 지킵니다. 영웅은 소환하거나 조합할 수 없습니다.',
-              'One random hero guards the north each battle. Heroes cannot be summoned or merged.'),
-              style: _guideText),
-          const SizedBox(height: 12),
-          Text(t('북문의 밤  ·  ${selected.title(game)}', 'Night at the Gate  ·  ${selected.title(game)}'),
-              style: TextStyle(color: selected.accent, fontSize: 20)),
-          const SizedBox(height: 4),
-          Text(selected.story(game), style: _guideText),
-          const SizedBox(height: 12),
-          Text(t('영웅을 누르면 이야기가 펼쳐집니다.', 'Tap a hero to read their story.'),
-              style: const TextStyle(color: amber, fontSize: 14)),
-          for (final hero in members)
-            _GuideCard(
-              game: game,
-              spriteId: hero.spriteId,
-              name: heroName(game, hero),
-              accent: selected.accent,
-              subtitle: heroAttackLabel(game, hero),
-              description: ability(game, hero),
-              details: [Text(_heroStory(game, hero), style: _guideText)],
-            ),
-          Text(t('일부 특수 능력은 아직 전투에 적용되지 않습니다.',
-              'Some special abilities are not yet active in battle.'),
-              style: const TextStyle(color: Colors.white70)),
-        ],
-      )),
+      Expanded(child: TabBarView(children: [
+        _heroes(game),
+        _UnitGuide(game, selected),
+      ])),
     ]);
+  }
+
+  Widget _heroes(GameData game) {
+    final t = game.t;
+    final members = heroes.where((hero) => hero.faction == selected);
+    return ListView(
+      key: PageStorageKey<String>('heroes-${selected.name}'),
+      primary: false,
+      padding: const EdgeInsets.all(6),
+      children: [
+        Text(t('전투마다 무작위 영웅 한 명이 12시를 지킵니다. 영웅은 소환하거나 조합할 수 없습니다.',
+            'One random hero guards the north each battle. Heroes cannot be summoned or merged.'),
+            style: _guideText),
+        const SizedBox(height: 12),
+        Text(t('북문의 밤  ·  ${selected.title(game)}', 'Night at the Gate  ·  ${selected.title(game)}'),
+            style: TextStyle(color: selected.accent, fontSize: 20)),
+        const SizedBox(height: 4),
+        Text(selected.story(game), style: _guideText),
+        const SizedBox(height: 12),
+        Text(t('영웅을 누르면 이야기가 펼쳐집니다.', 'Tap a hero to read their story.'),
+            style: const TextStyle(color: amber, fontSize: 14)),
+        for (final hero in members)
+          _GuideCard(
+            game: game,
+            spriteId: hero.spriteId,
+            name: heroName(game, hero),
+            accent: selected.accent,
+            subtitle: heroAttackLabel(game, hero),
+            description: ability(game, hero),
+            details: [Text(_heroStory(game, hero), style: _guideText)],
+          ),
+        Text(t('일부 특수 능력은 아직 전투에 적용되지 않습니다.',
+            'Some special abilities are not yet active in battle.'),
+            style: const TextStyle(color: Colors.white70)),
+      ],
+    );
   }
 }
 
 class _UnitGuide extends StatelessWidget {
-  const _UnitGuide(this.game);
+  const _UnitGuide(this.game, this.selected);
+  final Faction selected;
   final GameData game;
 
   @override
   Widget build(BuildContext context) {
     final t = game.t;
+    final units = allyPool.where((unit) => unit.faction == selected);
     return ListView(
-      key: const PageStorageKey<String>('summon-units'),
+      key: PageStorageKey<String>('units-${selected.name}'),
       primary: false,
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
       children: [
+        Text(t('${selected.title(game)}  ·  유닛 ${units.length}종',
+            '${selected.title(game)}  ·  ${units.length} units'),
+            style: TextStyle(color: selected.accent, fontSize: 20)),
+        const SizedBox(height: 4),
+        Text(t('유닛을 눌러 이야기와 등급별 능력치를 확인하세요.',
+            'Tap a unit for its story and stats by rank.'), style: _guideText),
+        const SizedBox(height: 6),
+        for (final unit in units) _unitCard(unit),
+        const SizedBox(height: 12),
         Text(t('20골드로 유닛 한 기를 소환합니다. 종류와 등급이 같은 세 기를 조합하면 다음 등급에서 무작위로 한 기가 나옵니다. 신화 등급은 조합할 수 없습니다.',
             'Summon one unit for 20 gold. Merge three matching units of the same rank for a random unit one rank higher. Mythic units cannot merge.'),
             style: _guideText),
         ExpansionTile(
           key: const PageStorageKey<String>('summon-rates'),
           tilePadding: EdgeInsets.zero,
-          title: Text(t('등급별 소환 확률', 'Summon rates'), style: const TextStyle(color: amber)),
+          title: Text(t('전체 동맹 소환 확률', 'All summon rates'), style: const TextStyle(color: amber)),
           children: [
             for (final rank in Rank.values)
               Padding(
@@ -177,24 +188,35 @@ class _UnitGuide extends StatelessWidget {
             const SizedBox(height: 10),
           ],
         ),
-        const SizedBox(height: 8),
-        Text(t('유닛을 눌러 등급별 공격력과 강화량을 확인하세요.',
-            'Tap a unit for damage and upgrades by rank.'),
-            style: const TextStyle(color: amber, fontSize: 14)),
-        for (final unit in allyPool)
-          _GuideCard(
-            game: game,
-            spriteId: unit.spriteId,
-            name: unit.label(game),
-            accent: unit.faction.accent,
-            subtitle: groupName(game, unit.weapon),
-            description: _unitRole(game, unit),
-            details: [
-              for (final rank in Rank.values)
-                if (rank.attacks.containsKey(unit.spriteId))
-                  _rankDetails(rank, rank.attacks[unit.spriteId]!),
-            ],
-          ),
+      ],
+    );
+  }
+
+  Widget _unitCard(AllySpec unit) {
+    final story = _unitStories[unit.spriteId]!;
+    final hero = heroes.firstWhere((h) => h.spriteId == story.heroId);
+    return _GuideCard(
+      game: game,
+      spriteId: unit.spriteId,
+      name: unit.label(game),
+      accent: selected.accent,
+      subtitle: groupName(game, unit.weapon),
+      description: _unitRole(game, unit),
+      details: [
+        Row(children: [
+          characterTile(game.character(hero.spriteId), side: 36),
+          const SizedBox(width: 8),
+          Expanded(child: Text(
+            '${game.t("관련 영웅", "Related hero")}  ·  ${heroName(game, hero)}',
+            style: TextStyle(color: selected.accent, fontSize: 16),
+          )),
+        ]),
+        const SizedBox(height: 6),
+        Text(game.t(story.ko, story.en), style: _guideText),
+        const Divider(),
+        for (final rank in Rank.values)
+          if (rank.attacks[unit.spriteId] case final attack?)
+            _rankDetails(rank, attack),
       ],
     );
   }

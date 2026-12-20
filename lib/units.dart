@@ -47,6 +47,7 @@ extension FactionInfo on Faction {
 enum WeaponGroup {
   frontierRifle, frontierHeavy, frontierAir, colonyClaw, colonySpore,
   colonyWing, crystalGround, crystalAir,
+  drifterGuns, drifterBlade, drifterAir,
 }
 extension WeaponInfo on WeaponGroup {
   String get label => switch (this) {
@@ -58,6 +59,9 @@ extension WeaponInfo on WeaponGroup {
         WeaponGroup.colonyWing => '군락 비행 무기',
         WeaponGroup.crystalGround => '수정회 지상 무기',
         WeaponGroup.crystalAir => '수정회 공중 무기',
+        WeaponGroup.drifterGuns => '유랑단 화기',
+        WeaponGroup.drifterBlade => '유랑단 단검',
+        WeaponGroup.drifterAir => '유랑단 비행 무기',
       };
   int costAt(int level) => 25 + 5 * level;
 }
@@ -114,6 +118,9 @@ class Defender {
         WeaponGroup.colonyWing => .48,
         WeaponGroup.crystalGround => .32,
         WeaponGroup.crystalAir => .48,
+        WeaponGroup.drifterGuns => .40,
+        WeaponGroup.drifterBlade => .26,
+        WeaponGroup.drifterAir => .48,
       };
 }
 
@@ -138,6 +145,10 @@ const allyPool = <AllySpec>[
   AllySpec('S08', '유영 날개', 'Moonwing', WeaponGroup.colonyWing, Faction.colony),
   AllySpec('S09', '하늘 정찰대', 'Sky Scout', WeaponGroup.frontierAir, Faction.frontier),
   AllySpec('S10', '수정 날개', 'Crystal Wing', WeaponGroup.crystalAir, Faction.crystal),
+  AllySpec('S11', '고철 총잡이', 'Scrap Gunslinger', WeaponGroup.drifterGuns, Faction.drifters),
+  AllySpec('S12', '균열 암살자', 'Rift Assassin', WeaponGroup.drifterBlade, Faction.drifters),
+  AllySpec('S13', '황야 폭격수', 'Wasteland Bomber', WeaponGroup.drifterGuns, Faction.drifters),
+  AllySpec('S14', '유랑 비행선', 'Drifter Airship', WeaponGroup.drifterAir, Faction.drifters),
 ];
 
 String rankName(GameData game, Rank rank) =>
@@ -146,6 +157,7 @@ String rankName(GameData game, Rank rank) =>
 String groupName(GameData game,WeaponGroup group) => game.t(group.label,const [
   'Frontier rifles','Frontier heavy','Frontier flight','Colony claws',
   'Colony spores','Colony wings','Crystal ground','Crystal flight',
+  'Drifter firearms','Drifter daggers','Drifter flight',
 ][group.index]);
 
 String heroName(GameData game,Hero hero) => game.t(hero.name,const [

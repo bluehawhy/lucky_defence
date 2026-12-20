@@ -64,7 +64,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   final random = math.Random();
   final defenders = <Defender>[];
   final invaders = <Invader>[];
-  final upgradeLevels = List<int>.filled(8, 0);
+  final upgradeLevels = List<int>.filled(WeaponGroup.values.length, 0);
   final selectedForCombine = <int>{};
   late Hero hero;
   Timer? timer;
@@ -285,10 +285,8 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       }
       if (!lost) {
         for (final unit in defenders) {
-          final color = unit.faction == Faction.crystal ? cyan
-              : unit.faction == Faction.frontier ? amber : const Color(0xffe38bff);
           _fire(unit.position, unit.range, unit.attack, unit.clock,
-              upgradeLevels[unit.weapon.index], color);
+              upgradeLevels[unit.weapon.index], unit.faction.accent);
         }
         final attack = hero.attack;
         if (attack != null) _fire(heroSpot, .42, attack, heroClock, 0, cyan);

@@ -133,5 +133,67 @@ String _unitRole(GameData game, AllySpec unit) => switch (unit.spriteId) {
   'S10' => game.t(
     '상공에서 큰 적을 노립니다. 특수는 두 번 타격하고 영웅 등급은 방어력을 무시합니다.',
     'Strikes large targets from above. Unique wings hit twice and Epic wings ignore armor.'),
+  'S11' => game.t(
+    '고철 총으로 꾸준히 사격합니다. 초급과 비밀 모두 적의 크기에 따른 피해 감소가 없습니다.',
+    'Fires steady shots from a scrap gun. Common and Hidden shots deal full damage to every size.'),
+  'S12' => game.t(
+    '두 등급 모두 단검으로 방어력을 무시합니다. 사거리가 짧아 적이 지나는 길에 바짝 붙여 두세요.',
+    'Daggers pierce armor at both ranks. Place this short-range fighter beside the path.'),
+  'S13' => game.t(
+    '무거운 포탄으로 한 번에 적 한 기를 노립니다. 희귀와 전설 모두 대형 적에 강합니다.',
+    'Fires a heavy shell at one enemy at a time. Both Rare and Legendary bombers favor large targets.'),
+  'S14' => game.t(
+    '상공에서 먼 길목까지 사격합니다. 특수와 신화 모두 크기에 상관없이 일정한 피해를 줍니다.',
+    'Covers distant turns from above. Unique and Mythic airships deal normal damage to every size.'),
   _ => '',
+};
+
+class _UnitStory {
+  const _UnitStory(this.heroId, this.ko, this.en);
+  final String heroId, ko, en;
+}
+
+const _unitStories = <String, _UnitStory>{
+  'S01': _UnitStory('H01',
+    '로크의 철갑에 처음 답한 건 열두 사수 중 막내였다. 손이 떨려 개머리판으로 돌을 두 번 친 덕에, 지금도 사수들의 귀환 신호는 짧게 두 번이다.',
+    'The youngest scout answered Rok first. Shaking hands knocked the rifle stock twice against a rock. Two quick taps still mean “coming home.”'),
+  'S02': _UnitStory('H09',
+    '베르크가 북문의 열쇠를 만들던 날, 방패병들은 식어 가는 용광로에 자기 방패의 불씨를 모았다. 열쇠를 다 뜨고 남은 불로 밤새 젖은 군화를 말렸다.',
+    'When Berg cast the gate key, the guards fed the cooling forge with embers from their shields. The last of the heat dried a whole row of wet boots.'),
+  'S03': _UnitStory('H13',
+    '세라의 등불도 골짜기 바닥까진 닿지 않았다. 돌격수들이 비탈에 창을 거꾸로 꽂자, 수정 창끝을 타고 빛이 한 굽이씩 내려갔다.',
+    'Sera’s lamp could not reach the valley floor. The lancers planted their spears upside down, passing light down the slope one crystal tip at a time.'),
+  'S04': _UnitStory('H21',
+    '레이의 첫 신호 화살은 바람에 밀려 소나무에 걸렸다. 사수들은 그 불빛 아래 사람들이 모이는 걸 보고, 이듬해부터 가장 높은 나무를 과녁으로 삼았다.',
+    'Ray’s first signal arrow caught in a pine. Seeing travelers gather underneath, the archers began aiming for the tallest tree.'),
+  'S05': _UnitStory('H19',
+    '베라가 울타리를 옮길 때 추적자들은 가시 끝을 모두 바깥으로 돌렸다. 해가 뜨자 길 안쪽에는 맨발 자국이, 바깥쪽에는 찢긴 갑옷이 남았다.',
+    'When Vera moved the hedge, the hunters turned every thorn outward. Dawn revealed bare footprints inside the path and torn armor outside.'),
+  'S06': _UnitStory('H03',
+    '모아가 나눠 준 포자를 다 써 버린 아이가 빈 주머니를 흔들었다. 투척수 하나가 강 건너로 포자 한 덩이를 던졌다. 그날부터 둘은 해 질 녘마다 빛으로 공을 주고받았다.',
+    'A child waved an empty pouch after using the last of Moa’s spores. A slinger tossed a glowing clump across the river. At dusk they still play catch in the light.'),
+  'S07': _UnitStory('H16',
+    '리벳이 시계탑에서 가져온 태엽을 감자 수호기가 서툴게 첫발을 뗐다. 자정마다 북문을 열두 바퀴 도는 버릇은 끝내 고치지 못했다.',
+    'Rivet wound a spring from the clock tower and the warden took its first clumsy step. It still insists on circling the gate twelve times at midnight.'),
+  'S08': _UnitStory('H22',
+    '케일이 열세 번째 불빛을 가리키자 유영 날개 한 쌍이 안개 속으로 사라졌다. 새벽에 돌아온 날개 사이엔 작은 등 하나가 흔들렸다. 심지는 아직 따뜻했다.',
+    'Kale pointed at the thirteenth light. Two Moonwings vanished into the mist and returned at dawn carrying a little lamp. Its wick was still warm.'),
+  'S09': _UnitStory('H04',
+    '바론은 정찰대에 지도를 두 장씩 줬다. 한 장에는 지나온 길을, 다른 한 장에는 다시 살펴볼 곳을 그렸다. 두 번째 지도가 비는 날에만 전원이 쉬었다.',
+    'Baron gave each scout two maps. One recorded the route, the other every place worth another look. The squad rested only when the second map was blank.'),
+  'S10': _UnitStory('H08',
+    '아르카의 방패가 안개에 가려진 날, 하늘의 수정 날개가 똑같은 박자로 반짝였다. 그날 밤부터 성벽 너머에서도 전진과 엄폐 신호를 읽을 수 있었다.',
+    'When fog hid Arka’s shield, the Crystal Wings flashed in the same rhythm overhead. That night even those beyond the wall could read the signals.'),
+  'S11': _UnitStory('H05',
+    '토토가 버린 태엽과 낡은 수도관을 주워 첫 총을 만들었다. 방아쇠를 당길 때마다 총신이 한 칸씩 짧아져, 토토는 매일 아침 문 앞에 여분의 관을 놓아둔다.',
+    'The first scrap gun was a discarded spring and a piece of pipe. Each shot shortened the barrel a notch. Toto now leaves a spare pipe outside the door every morning.'),
+  'S12': _UnitStory('H07',
+    '시프가 철조망을 벤 자리에 작은 틈이 남았다. 암살자들은 그 틈을 드나들며 포위된 마을에 약을 날랐다. 두 자루 단검의 칼집 하나엔 아직도 붕대가 들었다.',
+    'Sif left a narrow gap in the fence. The assassins slipped through it to bring medicine to a besieged village. One of their two sheaths still holds a bandage.'),
+  'S13': _UnitStory('H12',
+    '노바가 금화로 버티던 균열문에 마지막 수레가 끼었다. 폭격수는 수레바퀴 밑의 바위만 쏘아 냈다. 노바는 그날 튀어 오른 금화 한 닢을 포신에 박아 주었다.',
+    'The last wagon jammed in the rift Nova held open with coins. A bomber shot out just the stone beneath its wheel. Nova set a coin from the blast into the mortar.'),
+  'S14': _UnitStory('H20',
+    '핀은 네 수레의 덮개를 이어 기구를 만들고 짐칸에 식탁을 달았다. 북문에 도착한 첫날, 하늘에서 밧줄을 타고 내려온 건 따뜻한 네 그릇의 수프였다.',
+    'Finn stitched four wagon covers into a balloon and fitted a table in the hold. The first delivery lowered by rope to the north gate was four bowls of hot soup.'),
 };
