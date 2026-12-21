@@ -15,90 +15,122 @@ extension _Alliance on Faction {
     Faction.drifters => const Color(0xffc5a7ff),
   };
 
+  String chapter(GameData game) => switch (this) {
+    Faction.frontier => game.t('북문의 밤', 'Night at the North Gate'),
+    Faction.crystal => game.t('부서진 별의 왕국', 'Kingdom of the Broken Star'),
+    Faction.colony => game.t('대지의 심장', 'Heart of the Earth'),
+    Faction.drifters => game.t('고향을 잃은 자들', 'Those Who Lost Their Home'),
+  };
+
   String story(GameData game) => switch (this) {
     Faction.frontier => game.t(
-      '개척단은 북문을 닫고 종을 세 번 쳐서 하루를 마쳤다. 고대 침묵자가 종소리를 삼킨 밤, 문밖에는 아직 열두 명이 있었다. 그날부터 대장은 마지막 사람이 돌아올 때까지 북문을 지킨다.',
-      'The Frontier used to close the north gate with three bells. The night the Ancient Silencer swallowed their sound, twelve scouts were still outside. Now the captain stands watch until everyone is home.'),
+      '개척단의 성문은 해 질 녘 세 번째 종에 닫혔다. 어느 겨울밤, 종추가 세 번 흔들리는 동안 눈 쌓인 광장에는 아무 소리도 나지 않았다. 성 밖에는 사수 열두 명이 남아 있었다. 장군은 빗장을 걸라고 했고, 대장 로크는 빗장 틈에 팔을 밀어 넣었다.\n\n새벽에 열두 명이 모두 돌아왔다. 뒤따라온 피란민은 백 명이 넘었다. 마지막 아이가 건넨 젖은 지도에는 아직 구조하지 못한 마을들이 서쪽 나루까지 줄지어 있었다.',
+      'The Frontier gates closed on the third bell at dusk. One winter evening the clapper swung three times without a sound in the snowy square. Twelve scouts were still outside. The general ordered the gate barred. Captain Rok put his arm in the way.\n\nAll twelve returned at dawn, followed by more than a hundred refugees. The last child handed over a wet map. The villages still waiting for help stretched all the way to the western landing.'),
     Faction.crystal => game.t(
-      '수정회는 별빛을 모아 왕궁의 밤을 밝혔다. 종이 울리지 않던 밤, 견습생 하나가 궁전의 등을 돌려 성 밖에 길을 냈다. 이튿날 여왕은 등불을 전부 북문으로 옮겼다.',
-      'The Order caught starlight to light the palace. When the bells fell silent, an apprentice turned a lamp outward to show the way home. By morning the queen had moved every lamp to the gate.'),
+      '수정 왕국에서는 별빛을 모아 겨울에도 밀을 익혔다. 빛을 나누는 일은 수정회의 몫이었다. 흉년이 들자 이리스는 하루만 밤을 없애 달라고 청했다. 그런데 이튿날에도 해는 지지 않았다. 사흘째 되던 날, 별이 유리처럼 갈라졌다.\n\n빛을 거두는 법을 아는 이는 왕궁에 남아 있지 않았다. 세라가 거대한 거울을 깨뜨리자 마침내 밤이 돌아왔다. 불탄 들판을 뒤로하고 이리스는 마지막 백성까지 동쪽 나루로 이끌었다. 배마다 한 줌씩, 어둠 속에서 싹을 틔운 밀을 실었다.',
+      'A single star ripened wheat through winter in the Crystal Kingdom. The Order rationed its light. When famine came, Iris asked for one night of extra daylight. At noon on the third unending day, the star cracked like glass.\n\nThe palace had long forgotten how to turn the light off. Sera smashed the great mirror and night finally fell. Leaving the scorched fields behind, Iris led her people to the eastern landing. Each boat took a handful of wheat that had sprouted in the dark.'),
     Faction.colony => game.t(
-      '땅속의 균사 군락은 지상의 발소리를 비가 오는 소리로 알았다. 어느 날 그 비가 한자리에서 떨고 있었다. 뿌리를 뻗어 길 잃은 이들을 이끈 뒤로, 군락은 성벽 아래에 귀를 대고 산다.',
-      'Underground, the Colony mistook footsteps for rain. One night the rain trembled in one spot. The Colony sent roots to guide the lost travelers home and has kept an ear to the wall ever since.'),
+      '산 아래 첫 버섯이 돋던 날부터 군락은 하나의 심장으로 살았다. 오르크가 잠들면 모두 잠들었고, 그가 아프면 온 숲이 앓았다. 어느 봄, 땅속에 낯선 박동이 섞였다. 군락의 법대로라면 그 뿌리는 해 뜨기 전에 잘라야 했다.\n\n베라가 흙을 걷자 제각기 뛰는 어린 심장 수백 개가 드러났다. 오르크가 처음으로 숨을 고르고 아이들의 박자를 기다렸다. 그중 가장 작은 맥박 하나가 지하수를 따라 멀어졌다. 군락은 그 아이를 찾아 강으로 올라왔다.',
+      'From the first mushroom under the mountain, the Colony shared one heart. When Ork slept, all slept. When he sickened, the forest ached. One spring a strange beat joined his. By law the offending root had to be cut before dawn.\n\nVera dug down and found hundreds of young hearts, each with its own rhythm. For the first time Ork paused to listen. The faintest pulse drifted away on an underground stream. The Colony followed it up to the river.'),
     Faction.drifters => game.t(
-      '유랑단의 지도에는 돌아갈 고향 대신 다음 장터가 그려져 있었다. 침묵이 번지자 장터가 하나씩 텅 비었다. 마지막 네 수레가 북문에 모인 날, 그들은 처음으로 지도에 집을 그렸다.',
-      'Drifter maps marked the next market, never a home. As the silence spread, the markets emptied one by one. When the last four wagons met at the north gate, their owners drew a house on the map for the first time.'),
+      '소금길 끝의 장터에서는 수레를 둥글게 세우면 그 안이 마을이었다. 어느 장날 땅이 갈라져 우물과 빵집과 절반의 이웃이 건너편으로 사라졌다. 틈을 여닫는 노바조차 같은 길을 두 번 열 수는 없었다.\n\n남은 네 수레는 헤어진 이들이 찾아올 수 있게 가는 곳마다 장을 열었다. 석 달 뒤, 핀은 물목섬에서 건너온 밀가루 자루에 묶인 익숙한 매듭을 발견했다. 고향 빵집 주인만이 한 손으로 묶을 줄 아는 매듭이었다.',
+      'At the end of the salt road, a ring of wagons made a village. One market day the earth split, taking the well, the bakery and half the neighbors to the far side. Even Nova could never open a rift to the same place twice.\n\nThe four remaining wagons held a market at every stop so the missing could find them. Three months later Finn saw a familiar knot on a flour sack from an island downriver. Only the baker back home tied a sack that way, with one hand.'),
   };
 }
+
+String _campaignTitle(GameData game) => game.t(
+    '빈 배가 돌아올 때까지',
+    'Until the Boats Come Back Empty');
+
+List<String> _campaignStory(GameData game) => [
+  game.t(
+    '물목섬에 닿은 첫 배는 서쪽에서 왔다. 한쪽 팔에 붕대를 감은 사내가 내리며 동쪽으로 가는 배를 물었다. 때마침 동쪽에서 온 배가 그 옆에 닿았다. 뱃머리에 선 여왕이 서쪽으로 가는 길은 아직 열려 있느냐고 물었다.',
+    'The first boat to reach the island came from the west. A man with a bandaged arm stepped off and asked about passage east. Just then the eastern boat arrived. A queen at the bow asked if the way west was still open.'),
+  game.t(
+    '두 배 사이로 뗏목 하나가 떠밀려 왔다. 뗏목에 엉킨 뿌리를 풀던 베라가 손을 멈췄다. 양쪽 강둑에서 수백 명이 물가를 서성이고 있었다. 누구 하나 살려 달라는 소리가 없었다. 로크는 그 고요를 기억했다. 고대 침묵자가 강까지 왔다.',
+    'A raft drifted between the boats. Vera stopped untangling the roots caught in its timbers. She could feel hundreds of feet pacing the waterline on both banks. Not a single cry for help. Rok knew that quiet. The Ancient Silencer had reached the river.'),
+  game.t(
+    '머리 위에서 밧줄 사다리가 내려왔다. 비행선 난간에 매달린 핀이 손가락으로 섬 한가운데 버려진 요새를 가리켰다. 지붕 위 아이들이 돌멩이로 커다란 화살표 두 개를 그려 놓았다. 하나는 동쪽, 하나는 서쪽을 향했다.',
+    'A rope ladder dropped from above. Hanging over the rail of an airship, Finn pointed to the abandoned fort at the heart of the island. On its roof children had laid out two enormous arrows in stones. One pointed east, the other west.'),
+  game.t(
+    '이리스가 왕관에서 마지막 별 조각을 빼 등대에 끼웠다. 베라는 물밑에 뿌리를 뻗어 배를 끌 밧줄 두 가닥을 엮었다. 핀은 수레바퀴를 떼어 그 줄을 감을 도르래를 만들었다. 로크가 두 사공의 손에 한 가닥씩 쥐여 주었다.',
+    'Iris took the last star shard from her crown and set it in the beacon. Vera wove roots into towlines beneath the water. Finn built a winch from wagon wheels. Rok put a line in each ferryman’s hands.'),
+  game.t(
+    '“몇 번이나 더 다녀올까요?” 한 사공이 젖은 흙에 썼다. 로크가 대답을 적기도 전에 버섯 갓을 뒤집어쓴 아이가 작은 뿌리로 그 밑에 삐뚤빼뚤한 글씨를 남겼다. “양쪽에서 다 빈 배가 돌아올 때까지.”',
+    '“How many more crossings?” one ferryman wrote in the wet earth. Before Rok could reply, a child in a mushroom cap had scratched an answer underneath with a tiny root. “Until the boats come back empty from both sides.”'),
+  game.t(
+    '그날 물목섬 요새에 처음으로 네 깃발이 나란히 걸렸다. 운명 방어대가 결성된 날이다. 수호대장인 당신이 망루에 오르자 물안개 속에서 먼지 척후병이 모습을 드러낸다. 두 배는 이제 막 섬을 떠났다.',
+    'For the first time four banners flew together above the fort. That day, Fate Defence was born. As their captain, you climb the watchtower and spot a Dust Scout in the river mist. Both boats have just cast off.'),
+];
 
 // Stories follow the portraits even when the roster order changes.
 String _heroStory(GameData game, Hero hero) => switch (hero.spriteId) {
   'H01' => game.t(
-    '로크는 열두 사수의 이름을 부르다 목소리마저 사라진 걸 알았다. 대신 철갑을 두드리자 어둠 속에서 열두 번의 진동이 돌아왔다. 지금도 교대 전엔 갑옷의 찌그러진 자리를 먼저 짚는다.',
-    'Rok lost his voice halfway through roll call. He struck his breastplate and felt twelve taps in reply. Before every watch, he runs a finger over the dent.'),
+    '로크는 빗장에 눌린 팔로 성문을 세 번 쳤다. 잠시 뒤 나무 문짝이 두 번 가늘게 떨렸다. 아침이 되자 팔은 어깨까지 시퍼랬다. 의원이 한 달은 쉬라는데 로크는 왼손으로 첫 구조대 명부에 서명했다.',
+    'With his trapped arm Rok struck the gate three times. Twice the wood trembled in reply. By morning the bruise reached his shoulder. The doctor ordered a month of rest. Rok signed up for the first rescue patrol with his left hand.'),
   'H02' => game.t(
-    '루나는 검 끝으로 별을 이어 동생에게 글을 가르쳤다. 북문 위에서 처음으로 하늘에 쓴 한마디는 ‘이쪽’이었다. 성 밖에서 작은 칼 한 자루가 같은 글자를 따라 썼다.',
-    'Luna taught her brother to write by tracing stars with her sword. The first words she wrote above the gate were “This way.” Outside the wall, a little blade traced them back.'),
+    '루나는 검 끝으로 별을 이으며 동생에게 글을 가르쳤다. 별이 깨지자 오래 외운 글자가 전부 흐트러졌다. 피란선 갑판에서 동생이 새 별자리를 그려 보였다. 삐뚤빼뚤했지만 분명 ‘집’이라고 읽혔다.',
+    'Luna taught her brother letters by tracing stars with her sword. The shattering scattered every word they knew. On the evacuation ship he showed her a new constellation. Crooked as it was, it clearly spelled “home.”'),
   'H03' => game.t(
-    '모아는 길을 잃은 이들의 주머니에 빛나는 포자를 한 줌씩 넣어 주었다. 이듬해 숲에는 열두 갈래의 빛길이 피었다. 길 끝마다 모아가 처음 보는 마을이 있었다.',
-    'Moa tucked glowing spores into the pockets of the lost. A year later twelve trails bloomed in the forest. Each led to a village Moa had never seen.'),
+    '모아는 죽은 이의 기억을 포자에 담아 다음 세대에 건네는 사제였다. 어린 심장 하나가 물었다. “내 안에 빈 곳도 남겨 주실래요?” 모아는 그날부터 장례가 끝나면 포자 한 줌을 바람에 놓아준다.',
+    'Moa passed the memories of the dead to the young in spores. The first little heart asked, “Could you leave some room in me?” Now Moa lets one handful drift away after every funeral.'),
   'H04' => game.t(
-    '바론은 모래폭풍 속에서 구조 신호 하나를 신기루로 치부한 적이 있다. 다음 날 그 자리에 빈 물통이 남아 있었다. 이제 정찰 보고에 ‘아마도’가 적히면 바론이 직접 나간다.',
-    'Baron once dismissed a signal in a sandstorm as a mirage. The next day he found an empty canteen there. Now, if a report says “maybe,” he goes himself.'),
+    '바론은 수색을 마친 마을마다 지도에 가위표를 쳤다. 피란민 아이가 그중 하나를 손톱으로 긁어냈다. “우리 할머니는 지붕에 숨어요.” 바론은 그날부터 집을 셀 때 굴뚝까지 올려다본다.',
+    'Baron crossed out every village he searched. A child scratched one cross away. “Grandma hides on the roof.” Ever since, Baron looks all the way up to the chimney before he counts a house as empty.'),
   'H05' => game.t(
-    '토토가 북문의 고장 난 종에서 떼어 낸 청동 조각은 손안에서 가늘게 떨렸다. 토토는 그 조각을 네 개의 팔찌로 만들어 동맹마다 하나씩 건넸다.',
-    'A bronze chip from the broken bell quivered in Toto’s palm. Toto hammered it into four bracelets, one for each ally.'),
+    '토토의 수리점은 갈라진 땅 건너편에 남았다. 이쪽에 남은 건 주머니에 든 나사 여섯 개뿐이었다. 그걸로 수레 네 대와 핀의 안경을 고치고도 하나가 남았다. 마지막 나사는 가게 문패를 다시 달 때 쓸 작정이다.',
+    'Toto’s workshop vanished across the rift. Six screws remained in a pocket. Four wagons and Finn’s spectacles took five. The last screw is for hanging the shop sign again.'),
   'H06' => game.t(
-    '그론이 계곡에 누워 다리가 된 지 사흘째, 등에 작은 발걸음이 멎었다. 아이가 바위틈에 꽃을 심는 동안 그론은 숨도 쉬지 않았다. 어깨에 핀 그 꽃과 함께 북문에 왔다.',
-    'On his third day as a bridge, Gron felt little feet stop on his back. He held his breath while a child planted a flower in a crack. It was blooming on his shoulder when he reached the gate.'),
+    '그론은 군락이 처음 뿌리내린 돌이었다. 몸을 일으키면 숲이 무너질까 두려워 천 년을 누워 지냈다. 어린 뿌리들이 제 힘으로 천장을 받친 날, 그론은 태어나 처음으로 자기 발밑을 보았다.',
+    'Gron was the stone where the Colony first took root. For a thousand years he lay still, afraid to bring down the forest. When young roots held up the cavern roof, he saw the ground beneath his feet for the first time.'),
   'H07' => game.t(
-    '시프의 칼은 수정회가 벼렸고 자루는 군락이 길렀다. 두 동맹이 서로의 솜씨를 의심하던 날, 시프는 한 번의 칼질로 두 진영 사이의 철조망을 걷어 냈다.',
-    'The Order forged Sif’s blade. The Colony grew its grip. While the two sides argued over the workmanship, Sif cut down the fence between their camps in one stroke.'),
+    '시프는 장터 한복판에서 칼을 갈아 주며 살았다. 땅이 갈라진 날 손에 남은 건 빵집 주인이 맡긴 무딘 칼 한 자루였다. 시프는 어느 장에 가든 칼을 내놓고 주인이 올 자리 하나를 비워 둔다.',
+    'Sif sharpened blades in the market square. When the earth split, the baker’s blunt knife was still in hand. At every new market Sif lays out the knife and leaves a seat for its owner.'),
   'H08' => game.t(
-    '아르카의 방패에는 작은 창이 열두 개 나 있다. 빛을 길게 비추면 전진, 짧게 두 번 비추면 엄폐. 로크의 사수들은 이제 눈을 감아도 그 신호를 욀 수 있다.',
-    'Arka cut twelve windows into a shield. One long flash means advance, two short ones mean cover. Rok’s scouts know the signals by heart.'),
+    '아르카의 방패는 왕의 얼굴을 비추도록 닦는 게 법이었다. 들판이 타들어 가자 그는 방패를 뒤집어 보리밭 위에 그늘을 만들었다. 수확을 마친 농부들이 그 안쪽에 저마다 이름을 새겼다.',
+    'By law Arka kept the shield polished to reflect the sovereign. As the fields burned, Arka turned it over to shade the barley. After harvest the farmers carved their names on the inside.'),
   'H09' => game.t(
-    '북문을 닫으라는 명령서에는 베르크의 인장이 찍혀 있었다. 그는 명령을 거둔 뒤 인장을 녹여 열쇠를 만들었다. 그 열쇠는 매일 밤 가장 늦게 나가는 정찰병에게 맡긴다.',
-    'Berg’s seal was on the order to shut the gate. He withdrew the order and melted the seal into a key. Each night he gives it to the last scout to leave.'),
+    '베르크는 성을 구하려면 열둘을 버려야 한다고 계산했다. 살아 돌아온 열둘 뒤로 사람들이 끝없이 들어오자 그는 세기를 그만뒀다. 다음 날 장군의 인장을 녹여 북문 바깥에서도 쓸 수 있는 열쇠를 만들었다.',
+    'Berg had reckoned the fort could be saved at the cost of twelve. He stopped counting when the crowd behind them filled the square. The next day he melted his seal into a key that could open the gate from outside.'),
   'H10' => game.t(
-    '니아는 땅에 배를 붙이고 한참 동안 사냥감을 기다렸다. 흙 너머에서 들려온 건 겁에 질린 심장 소리였다. 니아가 그날 판 굴은 지금도 성 밖으로 이어지는 가장 짧은 길이다.',
-    'Nia lay against the earth waiting for prey. What she felt through the soil was a frightened heartbeat. The tunnel she dug that night is still the shortest way out of the fort.'),
+    '니아는 지하수에 빠진 어린 심장을 쫓아 좁은 굴을 팠다. 끝에서 기다린 건 눈이 시릴 만큼 밝은 하늘이었다. 니아는 도로 굴속에 머리를 넣고 뒤따라오는 이들에게 경고했다. “위에도 심해가 있어.”',
+    'Nia dug after the little heart swept into the stream. At the end was a sky so bright it hurt. She ducked back into the tunnel to warn the others. “There’s a deep ocean up here too.”'),
   'H11' => game.t(
-    '키오는 사라진 니아를 찾아 발자국을 거슬러 갔다. 굴 입구에서 발자국은 한 쌍이었지만 출구에는 열세 쌍이 찍혀 있었다. 그 뒤로 키오는 늘 마지막 발자국 뒤를 지킨다.',
-    'Kio went looking for Nia. One set of tracks led into her tunnel and thirteen came out. Ever since, Kio has guarded the very last pair.'),
+    '키오는 온 숲이 한 박자로 뛰던 시절에도 발자국의 주인을 가려냈다. 지하수 가장자리에서 작은 뿌리가 매듭을 지은 자국을 찾았다. 떠내려간 아이가 길을 잃을 때마다 남기는 표시였다.',
+    'Even when the forest beat as one, Kio could tell every footprint apart. By the stream he found the imprint of a root tied in a knot. The missing child left one at every unfamiliar turn.'),
   'H12' => game.t(
-    '노바는 균열을 열 때마다 통행료를 받았다. 북문이 포위된 날, 그는 모은 금화를 한 닢씩 틈에 끼워 문이 닫히지 않게 했다. 마지막 한 닢에는 아직도 누군가의 이 자국이 남아 있다.',
-    'Nova used to charge a toll to cross a rift. During the siege he wedged his coins into the seam to hold it open. The last coin still bears somebody’s tooth marks.'),
+    '노바는 장터 아래에 지름길을 뚫고 통행료를 받았다. 균열이 벌어진 날에도 금고는 무거웠다. 노바는 금화를 문틈에 한 닢씩 박아 사람들이 건널 시간을 벌었다. 마지막 한 닢을 빼면 어디로 길이 열릴지 아직도 모른다.',
+    'Nova charged for a shortcut beneath the market. When the rift split wide, the strongbox was heavy. Nova wedged coins into the seam to buy time for people to cross. Nobody knows where the road will open if the last coin comes loose.'),
   'H13' => game.t(
-    '궁전의 등을 처음 돌린 견습생은 세라였다. 꾸중을 각오하고 여왕 앞에 서자 이리스가 물었다. “저 끝까지 닿으려면 몇 개가 더 필요하니?”',
-    'Sera was the apprentice who turned the palace lamp. Braced for a scolding, she faced Iris. “How many more,” the queen asked, “to reach the far side?”'),
+    '세라는 등불 하나 제대로 끄지 못해 시험에서 세 번 떨어진 견습생이었다. 네 번째 시험 날, 감독관이 눈을 가리자 망치를 집어 들었다. 대거울에 첫 금이 간 순간, 창밖에서 사흘 만에 귀뚜라미가 울었다.',
+    'Sera had failed the dimming exam three times. At her fourth attempt the examiner shielded his eyes. She picked up a hammer. At the first crack in the great mirror, a cricket sang for the first time in three days.'),
   'H14' => game.t(
-    '군락의 뿌리는 오르크의 맥박에 맞춰 자랐다. 오르크는 북문 아래에서 낯선 박자를 듣고 처음으로 한 박자를 쉬었다. 그 틈으로 지상의 심장 소리가 군락 전체에 번졌다.',
-    'The roots grew to Ork’s pulse. Feeling an unfamiliar rhythm under the gate, Ork skipped a beat. In that pause the whole Colony felt a heartbeat from above.'),
+    '오르크는 자기가 멈추면 세상도 끝난다고 믿었다. 어린 심장들을 위해 처음으로 박동을 한 번 거른 순간, 숲은 수백 가지 소리로 가득 찼다. 그날 밤 오르크는 태어나서 처음 혼자 잠들었다.',
+    'Ork believed the world would end if he stopped. He skipped one beat for the young hearts and the forest filled with hundreds of sounds. That night, for the first time, he fell asleep alone.'),
   'H15' => game.t(
-    '드락은 포성이 사라진 첫날 포신에 손을 얹고 동료들의 발사 시점을 짚어 냈다. 지금도 포대의 첫 훈련은 눈을 감고 옆 사람의 포가 언제 울렸는지 맞히는 일이다.',
-    'When the guns went silent, Drak rested a palm on the barrel and felt every shot along the line. New gunners still close their eyes and learn to count a neighbor’s shots.'),
+    '드락의 포대에는 눈사태가 난 골짜기를 향해 한 발씩 쏘라는 명령이 떨어졌다. 드락은 포탄 대신 밧줄을 단 쇳덩이를 장전했다. 아침까지 그 줄을 잡고 건너온 사람이 마흔셋이었다.',
+    'Drak was ordered to fire into the avalanche pass. He loaded an iron weight tied to a rope. By morning forty-three people had crossed hand over hand.'),
   'H16' => game.t(
-    '리벳은 시계탑의 멎은 분침이 침묵자를 향하면 떨린다는 걸 알아냈다. 그날 밤 탑에서 분침이 사라졌다. 다음 날 아침 리벳의 조준경이 저절로 움직이기 시작했다.',
-    'Rivet noticed the clock tower’s stuck minute hand twitch toward the Silencer. That night the hand vanished. By dawn Rivet’s gunsight could turn on its own.'),
+    '리벳은 종탑을 뜯어 보고도 고장 난 곳을 찾지 못했다. 그런데 종 아래 늘어진 줄을 물동이에 담그자 수면에 동그라미가 번졌다. 이제 개척단의 초소마다 물을 가득 채운 양철 대야가 하나씩 놓여 있다.',
+    'Rivet took the bell tower apart and found nothing broken. Then the bell rope dipped into a bucket and rings spread across the water. Every Frontier post now keeps a tin basin filled to the brim.'),
   'H17' => game.t(
-    '이리스는 안개 속에서 병사들의 그림자를 하나씩 세어 왔다. 그날 밤 사람보다 그림자가 하나 많았다. 여왕은 여분의 그림자에게 망토를 내주고 이름을 물었다.',
-    'Iris counted her soldiers by their shadows in the mist. One night she counted one shadow too many. She gave the extra shadow a cloak and asked its name.'),
+    '이리스는 사흘 내내 거울 앞에서 해를 지우라는 명령을 되풀이했다. 끝내 해가 지자 왕좌에 망치 자국이 남은 거울 조각을 올려놓고 궁을 나왔다. 재판을 열어 달라는 세라의 청에 여왕은 피고인 명단 맨 위에 자기 이름을 썼다.',
+    'For three days Iris ordered the sun to set. At dusk she left a hammer-scarred shard on the throne and walked out. When Sera asked for a trial, the queen put her own name first on the list of defendants.'),
   'H18' => game.t(
-    '이리스가 건넨 망토 안에는 이름표가 비어 있었다. 그림자는 동그라미 하나를 그려 넣었다. 제로는 지금도 길을 잃은 그림자를 만나면 망토 한쪽을 내민다.',
-    'Inside the cloak Iris offered was a blank name tag. The shadow drew a single zero on it. To this day Zero holds out a corner of that cloak to every lost shadow.'),
+    '대거울이 깨질 때 이리스의 그림자 하나가 유리 속에 남았다. 마지막 배가 떠나기 직전, 그 그림자가 아직 궁 안에 갇힌 사람들을 끌고 나왔다. 명부에 빈칸이 없어 스스로 맨 앞에 0번을 적었다.',
+    'One of Iris’s shadows remained in the glass. Just before the last boat left, it led the people trapped in the palace to safety. The register was full, so the shadow wrote a zero above the first name.'),
   'H19' => game.t(
-    '베라는 군락을 지키던 가시 울타리를 뽑아 북문 밖에 두 줄로 심었다. 밤이면 포자가 내려앉아 길이 환해진다. 두 줄의 간격은 그론의 어깨보다 한 뼘 넓다.',
-    'Vera replanted the Colony’s thorn hedge in two rows outside the gate. Spores light the path at night. It is exactly one hand wider than Gron’s shoulders.'),
+    '베라는 낯선 뿌리를 잘라 온 여왕이었다. 칼끝에 작은 뿌리 하나가 감겨 왔을 때, 오래전 잘라 낸 것들도 이렇게 손을 내밀었을지 모른다는 생각이 들었다. 베라는 칼을 땅에 묻고 그 위에 첫 묘목을 심었다.',
+    'Vera had spent her reign cutting strange roots. When a tendril curled around her blade, she wondered how many others had reached out to her. She buried the knife and planted the first sapling over it.'),
   'H20' => game.t(
-    '핀의 장부에는 값을 매기지 못한 물건이 넷 있다. 로크의 철판, 세라의 등, 모아의 포자, 토토의 팔찌. 핀은 그 페이지를 펼쳐 놓고 매일 저녁 네 사람 몫의 밥을 짓는다.',
-    'Four entries in Finn’s ledger have no price. Rok’s iron plate, Sera’s lamp, Moa’s spores and Toto’s bracelet. Every evening Finn opens that page and cooks for four.'),
+    '핀의 장부에는 헤어진 이들이 맡기고 간 주문이 남아 있다. 왼발 신발 한 짝, 단추 셋, 생일에 쓸 초. 핀은 장을 열 때마다 첫 손님이 오기 전에 그 물건들을 맨 앞줄에 진열한다.',
+    'Finn’s ledger still holds orders from the missing. One left shoe, three buttons, a birthday candle. At every market Finn lays them out in the front row before the first customer arrives.'),
   'H21' => game.t(
-    '레이는 돌격 중 뒤를 돌아봤다가 아군의 신호가 갑옷에 가려지는 걸 보았다. 그날 창을 내려놓고 성벽에 올랐다. 이제 레이가 쏘는 첫 화살은 늘 길을 알리는 빛을 달고 난다.',
-    'Mid-charge, Ray looked back and saw armor blocking the signal lamps. Ray traded a lance for a bow and climbed the wall. The first arrow always carries a light to mark the way.'),
+    '레이는 온몸에 햇빛을 모아 돌진하는 근위병이었다. 갑옷에 내려앉은 제비가 발을 데자 창을 버렸다. 활을 잡은 뒤 처음 맞힌 표적은 들판을 태우던 집광판의 경첩이었다.',
+    'Ray once charged in armor that gathered sunlight. A swallow burned its feet on the shoulder plate. Ray put down the lance, took up a bow and shot the hinge off a burning field mirror.'),
   'H22' => game.t(
-    '황혼이 지면 케일은 북문 너머의 불빛을 센다. 열두 번째 불이 들어온 저녁, 조준경 속에 열세 번째 불이 깜박였다. 케일은 방아쇠에서 손을 떼고 로크의 철갑을 두드렸다.',
-    'At dusk Kale counts the lights beyond the gate. One evening, just after the twelfth, a thirteenth blinked in the scope. Kale lifted a finger from the trigger and tapped Rok’s armor.'),
+    '케일은 물살에 휩쓸린 작은 심장을 겨눴다. 쏠 수 있는 건 단 한 발. 뿌리가 바위에 닿기 직전, 총알이 머리 위의 커다란 버섯 갓을 잘라 냈다. 아이는 그 배를 타고 섬까지 갔다.',
+    'Kale sighted the little heart in the current. One shot. Just before it struck the rocks, the bullet clipped a great mushroom cap overhead. The child rode that boat all the way to the island.'),
   _ => '',
 };
 
@@ -155,45 +187,45 @@ class _UnitStory {
 
 const _unitStories = <String, _UnitStory>{
   'S01': _UnitStory('H01',
-    '로크의 철갑에 처음 답한 건 열두 사수 중 막내였다. 손이 떨려 개머리판으로 돌을 두 번 친 덕에, 지금도 사수들의 귀환 신호는 짧게 두 번이다.',
-    'The youngest scout answered Rok first. Shaking hands knocked the rifle stock twice against a rock. Two quick taps still mean “coming home.”'),
+    '열두 사수 중 막내는 장갑이 얼어 손가락을 펼 수 없었다. 개머리판으로 문을 두 번 두드리자 틈새로 대장의 납작해진 철갑이 보였다. 막내는 그날 처음으로 대장보다 먼저 문을 밀었다.',
+    'The youngest scout could not uncurl a frozen glove. Two knocks with a rifle stock revealed the captain’s crushed armor in the gap. For once the recruit pushed the gate open for the captain.'),
   'S02': _UnitStory('H09',
-    '베르크가 북문의 열쇠를 만들던 날, 방패병들은 식어 가는 용광로에 자기 방패의 불씨를 모았다. 열쇠를 다 뜨고 남은 불로 밤새 젖은 군화를 말렸다.',
-    'When Berg cast the gate key, the guards fed the cooling forge with embers from their shields. The last of the heat dried a whole row of wet boots.'),
+    '베르크의 열쇠를 받아 든 방패병들은 얼어붙은 자물쇠 앞에서 밤을 샜다. 교대할 때마다 불붙은 방패를 문에 기대 놓았다. 아침에는 열쇠가 아이 손으로도 부드럽게 돌아갔다.',
+    'The guards spent the night beside the frozen lock with Berg’s key. Each watch propped a burning shield against the gate. By dawn even a child could turn the key.'),
   'S03': _UnitStory('H13',
-    '세라의 등불도 골짜기 바닥까진 닿지 않았다. 돌격수들이 비탈에 창을 거꾸로 꽂자, 수정 창끝을 타고 빛이 한 굽이씩 내려갔다.',
-    'Sera’s lamp could not reach the valley floor. The lancers planted their spears upside down, passing light down the slope one crystal tip at a time.'),
+    '세라가 거울을 깬 뒤에도 탑 위의 조각들은 빛을 쏟아 냈다. 돌격수들은 창을 거꾸로 세워 그 빛을 빈 우물로 돌렸다. 우물 안에는 지금도 한낮이 조금 남아 있다.',
+    'Even after Sera broke the mirror, shards in the tower poured out light. The lancers inverted their spears to steer it into a dry well. A little noon still lingers at the bottom.'),
   'S04': _UnitStory('H21',
-    '레이의 첫 신호 화살은 바람에 밀려 소나무에 걸렸다. 사수들은 그 불빛 아래 사람들이 모이는 걸 보고, 이듬해부터 가장 높은 나무를 과녁으로 삼았다.',
-    'Ray’s first signal arrow caught in a pine. Seeing travelers gather underneath, the archers began aiming for the tallest tree.'),
+    '레이에게 배운 사수들은 화살촉 대신 갈고리를 달고 지붕마다 차양을 펼쳤다. 그늘이 골목 끝까지 이어지자 맨발의 아이들이 처음으로 집 밖에 나왔다.',
+    'Ray’s archers traded arrowheads for hooks and strung awnings between roofs. Once shade reached the end of the street, barefoot children finally stepped outside.'),
   'S05': _UnitStory('H19',
-    '베라가 울타리를 옮길 때 추적자들은 가시 끝을 모두 바깥으로 돌렸다. 해가 뜨자 길 안쪽에는 맨발 자국이, 바깥쪽에는 찢긴 갑옷이 남았다.',
-    'When Vera moved the hedge, the hunters turned every thorn outward. Dawn revealed bare footprints inside the path and torn armor outside.'),
+    '베라의 칼이 묻힌 자리를 지키던 추적자들은 어린 뿌리가 자꾸 발목을 감자 가시를 하나씩 꺾어 냈다. 지금도 맏이의 다리 한쪽은 아이들이 오르내릴 만큼 매끈하다.',
+    'Young roots kept winding around the hunters guarding Vera’s buried blade. The hunters snapped off their own thorns one by one. The eldest still has one leg smooth enough for children to climb.'),
   'S06': _UnitStory('H03',
-    '모아가 나눠 준 포자를 다 써 버린 아이가 빈 주머니를 흔들었다. 투척수 하나가 강 건너로 포자 한 덩이를 던졌다. 그날부터 둘은 해 질 녘마다 빛으로 공을 주고받았다.',
-    'A child waved an empty pouch after using the last of Moa’s spores. A slinger tossed a glowing clump across the river. At dusk they still play catch in the light.'),
+    '모아가 바람에 놓아준 포자에서 누군가의 콧노래가 새어 나왔다. 투척수들은 빈 버섯 갓에 그 곡을 받아 담았다. 잠을 설친 아이에게 던져 주면 곡이 끝날 무렵엔 갓이 고요해졌다.',
+    'Moa’s drifting spores carried a half-remembered tune. The slingers caught it in hollow mushroom caps and tossed them to restless children. By the last note all was quiet.'),
   'S07': _UnitStory('H16',
-    '리벳이 시계탑에서 가져온 태엽을 감자 수호기가 서툴게 첫발을 뗐다. 자정마다 북문을 열두 바퀴 도는 버릇은 끝내 고치지 못했다.',
-    'Rivet wound a spring from the clock tower and the warden took its first clumsy step. It still insists on circling the gate twelve times at midnight.'),
+    '리벳은 종탑의 태엽으로 수호기를 움직이고 가슴에 물그릇을 달았다. 물결이 일면 그 자리에 멈춰 선다. 눈 속에 묻힌 사람을 처음 찾아낸 날, 수호기는 일곱 시간 동안 한 발짝도 떼지 않았다.',
+    'Rivet gave the warden a clock spring and a bowl of water in its chest. A ripple stops it in its tracks. The first time it found someone under the snow, it stood still for seven hours.'),
   'S08': _UnitStory('H22',
-    '케일이 열세 번째 불빛을 가리키자 유영 날개 한 쌍이 안개 속으로 사라졌다. 새벽에 돌아온 날개 사이엔 작은 등 하나가 흔들렸다. 심지는 아직 따뜻했다.',
-    'Kale pointed at the thirteenth light. Two Moonwings vanished into the mist and returned at dawn carrying a little lamp. Its wick was still warm.'),
+    '케일이 쏘아 떨어뜨린 버섯 배를 뒤쫓아 강으로 내려갔다. 아이가 헤어질 때 날개 끝에 묶어 준 매듭 하나가 키오를 물목섬으로 이끌었다.',
+    'The Moonwings followed the mushroom boat downriver after Kale’s shot. The little passenger tied a knot on a wingtip in farewell. That knot led Kio to the island.'),
   'S09': _UnitStory('H04',
-    '바론은 정찰대에 지도를 두 장씩 줬다. 한 장에는 지나온 길을, 다른 한 장에는 다시 살펴볼 곳을 그렸다. 두 번째 지도가 비는 날에만 전원이 쉬었다.',
-    'Baron gave each scout two maps. One recorded the route, the other every place worth another look. The squad rested only when the second map was blank.'),
+    '바론의 정찰대는 빈집 지붕에 검댕으로 원을 그렸다. 다음 날 하늘에서 보니 원 하나에 꼬리가 달려 있었다. 꼬리가 가리킨 헛간에서 할머니 한 분과 염소 세 마리가 나왔다.',
+    'The scouts marked empty roofs with soot circles. On the next flight one circle had grown a tail. It pointed to a barn with a grandmother and three goats inside.'),
   'S10': _UnitStory('H08',
-    '아르카의 방패가 안개에 가려진 날, 하늘의 수정 날개가 똑같은 박자로 반짝였다. 그날 밤부터 성벽 너머에서도 전진과 엄폐 신호를 읽을 수 있었다.',
-    'When fog hid Arka’s shield, the Crystal Wings flashed in the same rhythm overhead. That night even those beyond the wall could read the signals.'),
+    '아르카가 방패를 뒤집는 모습을 본 수정 날개들은 해를 등지고 모여들었다. 날개 하나가 비울 때마다 작은 빛줄기가 새어 나왔다. 아래에서 보면 새하얀 하늘에 별이 뜨는 것 같았다.',
+    'The Crystal Wings saw Arka turn the shield and gathered with their backs to the sun. Each time one left, a pinprick of light slipped through. From below, stars seemed to rise in a white sky.'),
   'S11': _UnitStory('H05',
-    '토토가 버린 태엽과 낡은 수도관을 주워 첫 총을 만들었다. 방아쇠를 당길 때마다 총신이 한 칸씩 짧아져, 토토는 매일 아침 문 앞에 여분의 관을 놓아둔다.',
-    'The first scrap gun was a discarded spring and a piece of pipe. Each shot shortened the barrel a notch. Toto now leaves a spare pipe outside the door every morning.'),
+    '토토가 부러진 수레 축을 파내 총을 만들었다. 총잡이들은 새 장터에 도착하면 빈 탄피를 줄에 꿰어 처마에 매단다. 바람이 불면 옛 수리점의 문종과 똑같은 소리가 난다.',
+    'Toto bored out a broken axle to make a gun. At every market the gunslingers string spent casings under the eaves. In the wind they sound exactly like the old workshop bell.'),
   'S12': _UnitStory('H07',
-    '시프가 철조망을 벤 자리에 작은 틈이 남았다. 암살자들은 그 틈을 드나들며 포위된 마을에 약을 날랐다. 두 자루 단검의 칼집 하나엔 아직도 붕대가 들었다.',
-    'Sif left a narrow gap in the fence. The assassins slipped through it to bring medicine to a besieged village. One of their two sheaths still holds a bandage.'),
+    '시프의 제자들은 균열을 건널 때 양손에 단검을 한 자루씩 든다. 한쪽은 길을 내고 다른 쪽은 돌아올 자리를 표시한다. 누군가를 업고 돌아온 날엔 꼭 한 자루가 빈다.',
+    'Sif’s pupils carry two knives into a rift. One cuts a path, the other marks the way back. On days they carry someone home, they always return one knife short.'),
   'S13': _UnitStory('H12',
-    '노바가 금화로 버티던 균열문에 마지막 수레가 끼었다. 폭격수는 수레바퀴 밑의 바위만 쏘아 냈다. 노바는 그날 튀어 오른 금화 한 닢을 포신에 박아 주었다.',
-    'The last wagon jammed in the rift Nova held open with coins. A bomber shot out just the stone beneath its wheel. Nova set a coin from the blast into the mortar.'),
+    '노바가 열어 둔 틈에 마지막 수레가 끼었다. 폭격수는 바퀴 밑의 돌만 쏘아 냈다. 그 뒤로 포대의 입단 시험은 한결같다. 달걀을 깨지 않고 그 밑의 소금 덩이를 맞히는 일이다.',
+    'The last wagon jammed in Nova’s rift. A bomber shot out just the stone under its wheel. The entrance exam has been the same ever since. Hit a lump of salt without cracking the egg on top.'),
   'S14': _UnitStory('H20',
-    '핀은 네 수레의 덮개를 이어 기구를 만들고 짐칸에 식탁을 달았다. 북문에 도착한 첫날, 하늘에서 밧줄을 타고 내려온 건 따뜻한 네 그릇의 수프였다.',
-    'Finn stitched four wagon covers into a balloon and fitted a table in the hold. The first delivery lowered by rope to the north gate was four bowls of hot soup.'),
+    '핀은 네 수레의 덮개를 이어 비행선을 띄웠다. 물목섬 상공에서 빵 굽는 냄새가 나자 선원들은 닻 대신 빈 바구니를 내렸다. 바구니가 올라왔을 때, 손잡이에는 한 손으로 묶은 매듭이 있었다.',
+    'Finn stitched four wagon covers into a balloon. Smelling bread over the island, the crew lowered an empty basket instead of an anchor. When it came back, there was a one-handed knot on the handle.'),
 };

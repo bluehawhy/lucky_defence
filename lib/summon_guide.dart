@@ -108,11 +108,26 @@ class _FactionGuideState extends State<_FactionGuide> {
             'One random hero guards the north each battle. Heroes cannot be summoned or merged.'),
             style: _guideText),
         const SizedBox(height: 12),
-        Text(t('북문의 밤  ·  ${selected.title(game)}', 'Night at the Gate  ·  ${selected.title(game)}'),
+        Text(selected.chapter(game),
             style: TextStyle(color: selected.accent, fontSize: 20)),
         const SizedBox(height: 4),
         Text(selected.story(game), style: _guideText),
-        const SizedBox(height: 12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            icon: const Icon(Icons.menu_book, size: 19),
+            label: Text(t('본편  ·  ${_campaignTitle(game)}',
+                'Main story  ·  ${_campaignTitle(game)}')),
+            onPressed: () {
+              game.tap();
+              popup(context, _campaignTitle(game), Text(
+                _campaignStory(game).join('\n\n'),
+                style: const TextStyle(color: cream, fontSize: 16, height: 1.55),
+              ));
+            },
+          ),
+        ),
+        const SizedBox(height: 4),
         Text(t('영웅을 누르면 이야기가 펼쳐집니다.', 'Tap a hero to read their story.'),
             style: const TextStyle(color: amber, fontSize: 14)),
         for (final hero in members)
@@ -150,6 +165,7 @@ class _UnitGuide extends StatelessWidget {
         Text(t('${selected.title(game)}  ·  유닛 ${units.length}종',
             '${selected.title(game)}  ·  ${units.length} units'),
             style: TextStyle(color: selected.accent, fontSize: 20)),
+        Text(selected.chapter(game), style: const TextStyle(color: amber, fontSize: 16)),
         const SizedBox(height: 4),
         Text(t('유닛을 눌러 이야기와 등급별 능력치를 확인하세요.',
             'Tap a unit for its story and stats by rank.'), style: _guideText),
