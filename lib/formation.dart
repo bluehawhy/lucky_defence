@@ -8,7 +8,8 @@ const _yardCenter = Offset(.5, .464);
 const _yardWidth = .316;
 const _yardHeight = .237;
 const _heroClearance = .084;
-const _spacing = .70;
+// Centers stay at least 60% of the sprite width apart, allowing 40% overlap.
+const _spacing = .60;
 
 Offset _clampToFriendlyZone(Offset p) {
   final d = p - _yardCenter;

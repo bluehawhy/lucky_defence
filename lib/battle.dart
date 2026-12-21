@@ -70,7 +70,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   Timer? timer;
   int coins = 120, wave = 1, kills = 0;
   static const int enemyLimit = 100;
-  static const int allyLimit = 40;
+  static const int allyLimit = 60;
   int selectedDefenderIndex = -1;
   static const regularWaveMs = 15000;
   static const bossWaveMs = 60000;
