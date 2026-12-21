@@ -64,7 +64,20 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   final random = math.Random();
   final defenders = <Defender>[];
   final invaders = <Invader>[];
-  final upgradeLevels = List<int>.filled(WeaponGroup.values.length, 0);
+  final purchasedLevels = List<int>.filled(WeaponGroup.values.length, 0);
+  final heroBonuses = List<int>.filled(WeaponGroup.values.length, 0);
+
+  int _weaponLevel(WeaponGroup group) =>
+      purchasedLevels[group.index] + heroBonuses[group.index];
+
+  void _refreshHeroBonuses() {
+    final bonus = hero.activeWeaponBonus(defenders);
+    for (final unit in allyPool) {
+      heroBonuses[unit.weapon.index] =
+          hero.allFactions || unit.faction == hero.faction ? bonus : 0;
+    }
+  }
+
   final selectedForCombine = <int>{};
   late Hero hero;
   Timer? timer;
@@ -94,6 +107,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     fadeMotion = AnimationController(vsync:this,duration: const Duration(milliseconds:1400))..repeat();
     hero = heroes[random.nextInt(heroes.length)];
     coins += hero.startGold;
+    _refreshHeroBonuses();
     game.battleMusic(musicOwner, wave);
     game.addListener(_onAccountInvalidated);
     timer = Timer.periodic(tickDuration, (_) => tick());
@@ -286,7 +300,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       if (!lost) {
         for (final unit in defenders) {
           _fire(unit.position, unit.range, unit.attack, unit.clock,
-              upgradeLevels[unit.weapon.index], unit.faction.accent);
+              _weaponLevel(unit.weapon), unit.faction.accent);
         }
         final attack = hero.attack;
         if (attack != null) _fire(heroSpot, .42, attack, heroClock, 0, cyan);
@@ -304,6 +318,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
 
   void _onAllyAdded(Defender unit, {required bool merged}) {
     _dragging = null;
+    if (hero.bonusRequirement != null) _refreshHeroBonuses();
     _settleAfterPlacement(defenders);
     final celebrate = unit.rank.index >= Rank.hidden.index;
     game.tap(merge: merged, celebrate: celebrate);
@@ -407,24 +422,17 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
           'All ranks in a weapon group share upgrades for this battle, including future summons and merges.'),
           style: _guideText),
       for (final group in WeaponGroup.values) Builder(builder: (_) {
-        final level = upgradeLevels[group.index];
-        final price = group.costAt(level);
-        final names = [for (final unit in allyPool) if (unit.weapon == group) unit.label(game)];
-        final owned = defenders.where((unit) => unit.weapon == group);
-        final preview = owned.isEmpty ? null : owned.reduce((a, b) =>
-            a.rank.index >= b.rank.index ? a : b);
+        final level = _weaponLevel(group);
+        final bonus = heroBonuses[group.index];
+        final price = group.costAt(purchasedLevels[group.index]);
         return ListTile(contentPadding:EdgeInsets.zero,
           title:Text('${groupName(game,group)}  Lv.$level',style:const TextStyle(fontSize:16)),
-          subtitle:Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children:[
-            Text(names.join(' · ')),
-            if (preview != null)
-              Text('${rankName(game, preview.rank)} ${preview.type.label(game)} · '
-                  '${preview.attack.perHit(level)} → ${preview.attack.perHit(level + 1)}'
-                  '${preview.attack.hits > 1 ? " (×${preview.attack.hits})" : ""}',
-                  style:TextStyle(color:preview.rank.color)),
-          ]),
+          subtitle: bonus > 0
+              ? Text(t('영웅 시너지 +$bonus 포함', 'Includes +$bonus hero synergy'),
+                  style: const TextStyle(color: amber, fontSize: 13))
+              : null,
           trailing:TextButton(onPressed:coins>=price ? (){
-            setState(() { coins-=price; upgradeLevels[group.index]++; });
+            setState(() { coins-=price; purchasedLevels[group.index]++; });
             game.tap();
             refresh((){});
           }:null,child:Text(t('$price 골드','$price Gold'))));
@@ -656,7 +664,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     }
     if (selectedDefenderIndex < 0) return t('아군을 선택한 뒤 드래그하세요','Tap an ally, then drag it');
     final unit = defenders[selectedDefenderIndex];
-    final damage = unit.attack.label(game, upgrades: upgradeLevels[unit.weapon.index]);
+    final damage = unit.attack.label(game, upgrades: _weaponLevel(unit.weapon));
     return '${rankName(game,unit.rank)} ${unit.type.label(game)}   ${t('공격','ATK')} $damage   ${t('사거리','Range')} ${(unit.range*100).round()}%';
   }
 

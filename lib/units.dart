@@ -64,36 +64,60 @@ extension WeaponInfo on WeaponGroup {
 }
 
 class Hero {
-  const Hero(this.spriteId, this.name, this.faction, this.ability, {this.startGold = 0});
+  const Hero(this.spriteId, this.name, this.faction, this.ability, {
+    this.startGold = 0,
+    this.weaponBonus = 0,
+    this.allFactions = false,
+    this.bonusRequirement,
+  });
   final String spriteId, name;
   final Faction faction;
   final String ability;
   Attack? get attack => heroAttacks[spriteId];
-  final int startGold;
+  final int startGold, weaponBonus;
+  final bool allFactions;
+  final ({String spriteId, int count})? bonusRequirement;
+
+  int activeWeaponBonus(List<Defender> allies) {
+    final requirement = bonusRequirement;
+    if (requirement != null &&
+        allies.where((unit) => unit.type.spriteId == requirement.spriteId).length < requirement.count) {
+      return 0;
+    }
+    return weaponBonus;
+  }
 }
 
 const List<Hero> heroes = [
   Hero('H01', '철갑 대장 로크', Faction.frontier, '개척단 보병 무기 공업 적용. 개척 사수 12기 보유 시 골드 200'),
-  Hero('H02', '별무리 검객 루나', Faction.crystal, '수정회 기본 공업 4단계'),
-  Hero('H03', '포자 사제 모아', Faction.colony, '균사 군락 기본 공업 3단계, 시작 골드 +30', startGold: 30),
+  Hero('H02', '별무리 검객 루나', Faction.crystal, '수정회 기본 공업 4단계',
+      weaponBonus: 4),
+  Hero('H03', '포자 사제 모아', Faction.colony, '균사 군락 기본 공업 3단계, 시작 골드 +30', startGold: 30,
+      weaponBonus: 3),
   Hero('H04', '황무지 지휘관 바론', Faction.frontier, '특수 출현 확률 감소, 비밀 이상 확률 2배'),
-  Hero('H05', '고철술사 토토', Faction.drifters, '유랑단 기본 공업 4단계, 시작 골드 +10', startGold: 10),
+  Hero('H05', '고철술사 토토', Faction.drifters, '유랑단 기본 공업 4단계, 시작 골드 +10', startGold: 10,
+      weaponBonus: 4),
   Hero('H06', '바위 거인 그론', Faction.colony, '군락 공업 적용. 바위 거인 보유 시 1기 추가'),
   Hero('H07', '틈새 검객 시프', Faction.drifters, '유랑단 공업 적용. 군락·수정회 조합 효과'),
-  Hero('H08', '수정 방패 아르카', Faction.crystal, '수정회 기본 공업 3단계, 시작 골드 +30', startGold: 30),
-  Hero('H09', '개척 장군 베르크', Faction.frontier, '개척단 기본 공업 3단계, 시작 골드 +30', startGold: 30),
+  Hero('H08', '수정 방패 아르카', Faction.crystal, '수정회 기본 공업 3단계, 시작 골드 +30', startGold: 30,
+      weaponBonus: 3),
+  Hero('H09', '개척 장군 베르크', Faction.frontier, '개척단 기본 공업 3단계, 시작 골드 +30', startGold: 30,
+      weaponBonus: 3),
   Hero('H10', '잠복 사냥꾼 니아', Faction.colony, '초급·일반 등장 확률 변경'),
   Hero('H11', '추적자 키오', Faction.colony, '잠복 사냥꾼 획득 시 골드 20'),
-  Hero('H12', '균열 군주 노바', Faction.drifters, '모든 유닛 기본 공업 2단계, 시작 골드 +50', startGold: 50),
+  Hero('H12', '균열 군주 노바', Faction.drifters, '모든 유닛 기본 공업 2단계, 시작 골드 +50', startGold: 50,
+      weaponBonus: 2, allFactions: true),
   Hero('H13', '광휘술사 세라', Faction.crystal, '수정 돌격수 획득 시 골드 25'),
-  Hero('H14', '군락 심장 오르크', Faction.colony, '균사 군락 기본 공업 5단계'),
+  Hero('H14', '군락 심장 오르크', Faction.colony, '균사 군락 기본 공업 5단계',
+      weaponBonus: 5),
   Hero('H15', '포격수 드락', Faction.frontier, '개척단 공업 적용. 포격수 4기 보유 시 2기 추가'),
   Hero('H16', '기계공 리벳', Faction.frontier, '공격 주기마다 적을 지정해 잠금'),
   Hero('H17', '안개 여왕 이리스', Faction.crystal, '라운드 시작 시 8% 확률로 그림자 검객 획득'),
   Hero('H18', '그림자 추적자 제로', Faction.crystal, '수정회 공업 적용. 그림자 검객 4기 보유 시 2기 추가'),
   Hero('H19', '포자 여왕 베라', Faction.colony, '포자 속박 자동 사용. 가시 추적자 획득 시 골드 15'),
   Hero('H20', '유랑 상인 핀', Faction.drifters, '등급별 유닛 종류를 모두 모으면 골드 70'),
-  Hero('H21', '철갑 사수 레이', Faction.crystal, '수정 돌격수를 수정 사수로 교체. 수정 사수 12기 보유 시 수정회 공업 +3'),
+  Hero('H21', '철갑 사수 레이', Faction.crystal, '수정 돌격수를 수정 사수로 교체. 수정 사수 12기 이상 보유 중 수정회 공업 +3',
+      weaponBonus: 3, bonusRequirement: (spriteId: 'S04', count: 12)),
   Hero('H22', '황혼 저격수 케일', Faction.colony, '적 처치 시 7% 확률로 골드 보상 3배'),
 ];
 
@@ -211,7 +235,7 @@ String ability(GameData game,Hero hero) => game.t(hero.ability,const [
   'Crystal bonus. Gain two extra shadow blades with four blades.',
   'Automatic spore bind. Gain 15 gold for each thorn hunter.',
   'Gain 70 gold for collecting every type in a rank.',
-  'Replace lancers with archers. Twelve archers grant three Crystal upgrades.',
+  'Replace lancers with archers. Crystal upgrades +3 while you have 12 or more archers.',
   '7% chance to earn triple gold for a kill.',
 ][heroes.indexOf(hero)]);
 
