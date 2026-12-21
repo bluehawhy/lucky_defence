@@ -329,7 +329,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     setState(() {
       coins -= 20;
       final rank = Rank.roll(random);
-      final entry = rank.pick(random);
+      final entry = allyPool[random.nextInt(allyPool.length)];
       final result = Defender(entry, rank, position: _randomAllyPosition());
       defenders.add(result);
       selectedDefenderIndex = defenders.length - 1;
@@ -356,7 +356,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       indices.fold<double>(0, (sum, i) => sum + defenders[i].position.dx) / 3,
       indices.fold<double>(0, (sum, i) => sum + defenders[i].position.dy) / 3,
     );
-    final entry = nextRank.pick(random);
+    final entry = allyPool[random.nextInt(allyPool.length)];
     setState(() {
       for (final index in indices.reversed) {
         defenders.removeAt(index);
@@ -403,13 +403,26 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     modal = true;
     await popup(context,t('강화','Upgrade'),StatefulBuilder(builder:(ctx,refresh) => Column(children:[
       label(t('보유 골드  $coins','Gold  $coins'),20,amber),
+      Text(t('이번 전투에 소환하거나 조합한 같은 계열의 모든 유닛에 적용됩니다. 초급부터 신화까지 강화 단계를 공유해요.',
+          'All ranks in a weapon group share upgrades for this battle, including future summons and merges.'),
+          style: _guideText),
       for (final group in WeaponGroup.values) Builder(builder: (_) {
         final level = upgradeLevels[group.index];
         final price = group.costAt(level);
         final names = [for (final unit in allyPool) if (unit.weapon == group) unit.label(game)];
+        final owned = defenders.where((unit) => unit.weapon == group);
+        final preview = owned.isEmpty ? null : owned.reduce((a, b) =>
+            a.rank.index >= b.rank.index ? a : b);
         return ListTile(contentPadding:EdgeInsets.zero,
           title:Text('${groupName(game,group)}  Lv.$level',style:const TextStyle(fontSize:16)),
-          subtitle:Text(names.join(' · ')),
+          subtitle:Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children:[
+            Text(names.join(' · ')),
+            if (preview != null)
+              Text('${rankName(game, preview.rank)} ${preview.type.label(game)} · '
+                  '${preview.attack.perHit(level)} → ${preview.attack.perHit(level + 1)}'
+                  '${preview.attack.hits > 1 ? " (×${preview.attack.hits})" : ""}',
+                  style:TextStyle(color:preview.rank.color)),
+          ]),
           trailing:TextButton(onPressed:coins>=price ? (){
             setState(() { coins-=price; upgradeLevels[group.index]++; });
             game.tap();
@@ -609,7 +622,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
         final name=unit.type.label(game);
         return SizedBox(width:w*.164,child:press(name,()=>select(i),
           frame(Stack(fit:StackFit.expand,children:[
-            characterTile(game.character(unit.type.spriteId)),
+            _rankPortrait(game, unit.type, unit.rank),
             Align(alignment:Alignment.topCenter,child:Container(
               padding:const EdgeInsets.symmetric(horizontal:3,vertical:1),
               color:bg.withValues(alpha:.86),

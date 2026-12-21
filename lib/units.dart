@@ -6,10 +6,7 @@ extension RankInfo on Rank {
     Color(0xFFE27DBB), Color(0xFFB89BDA), Color(0xFFD8B66E), Color(0xFFFF754D),
   ][index];
 
-  Iterable<AllySpec> get units =>
-      allyPool.where((unit) => attacks.containsKey(unit.spriteId));
-
-  AllySpec pick(math.Random random) => units.elementAt(random.nextInt(attacks.length));
+  String get individualChance => chancePerUnit(allyPool.length);
 }
 
 extension SizeLabel on EnemySize {
@@ -108,7 +105,7 @@ class Defender {
   Faction get faction => type.faction;
   Offset position;
   final clock = AttackClock();
-  Attack get attack => rank.attacks[type.spriteId]!;
+  late final Attack attack = type.attackAt(rank);
   double get range => switch (weapon) {
         WeaponGroup.frontierRifle => .38,
         WeaponGroup.frontierHeavy => .43,
@@ -125,30 +122,55 @@ class Defender {
 }
 
 class AllySpec {
-  const AllySpec(this.spriteId, this.name, this.englishName, this.weapon, this.faction);
+  const AllySpec(this.spriteId, this.name, this.englishName, this.weapon, this.faction,
+      this.damageType, this.frames, this.power, {this.hits = 1});
 
   final String spriteId, name, englishName;
   final WeaponGroup weapon;
   final Faction faction;
 
+  final DamageType damageType;
+  final int frames, hits;
+  // Per-hit damage and upgrade gain in Rank.values order, common to mythic.
+  final List<int> power;
+
+  Attack attackAt(Rank rank) {
+    final base = power[rank.index];
+    return Attack(base, base, damageType, frames, hits: hits);
+  }
+
   String label(GameData game) => game.t(name, englishName);
 }
 
 const allyPool = <AllySpec>[
-  AllySpec('S01', '개척 사수', 'Frontier Scout', WeaponGroup.frontierRifle, Faction.frontier),
-  AllySpec('S02', '화염 방패병', 'Flame Guard', WeaponGroup.frontierRifle, Faction.frontier),
-  AllySpec('S03', '수정 돌격수', 'Crystal Lancer', WeaponGroup.crystalGround, Faction.crystal),
-  AllySpec('S04', '수정 사수', 'Crystal Archer', WeaponGroup.crystalGround, Faction.crystal),
-  AllySpec('S05', '가시 추적자', 'Thorn Hunter', WeaponGroup.colonyClaw, Faction.colony),
-  AllySpec('S06', '포자 투척수', 'Spore Slinger', WeaponGroup.colonySpore, Faction.colony),
-  AllySpec('S07', '강철 수호기', 'Iron Warden', WeaponGroup.frontierHeavy, Faction.frontier),
-  AllySpec('S08', '유영 날개', 'Moonwing', WeaponGroup.colonyWing, Faction.colony),
-  AllySpec('S09', '하늘 정찰대', 'Sky Scout', WeaponGroup.frontierAir, Faction.frontier),
-  AllySpec('S10', '수정 날개', 'Crystal Wing', WeaponGroup.crystalAir, Faction.crystal),
-  AllySpec('S11', '고철 총잡이', 'Scrap Gunslinger', WeaponGroup.drifterGuns, Faction.drifters),
-  AllySpec('S12', '균열 암살자', 'Rift Assassin', WeaponGroup.drifterBlade, Faction.drifters),
-  AllySpec('S13', '황야 폭격수', 'Wasteland Bomber', WeaponGroup.drifterGuns, Faction.drifters),
-  AllySpec('S14', '유랑 비행선', 'Drifter Airship', WeaponGroup.drifterAir, Faction.drifters),
+  AllySpec('S01', '개척 사수', 'Frontier Scout', WeaponGroup.frontierRifle, Faction.frontier,
+      DamageType.concussive, 15, [2, 6, 12, 24, 52, 90, 145, 220]),
+  AllySpec('S02', '화염 방패병', 'Flame Guard', WeaponGroup.frontierRifle, Faction.frontier,
+      DamageType.concussive, 22, [2, 4, 8, 17, 36, 65, 106, 165], hits: 2),
+  AllySpec('S03', '수정 돌격수', 'Crystal Lancer', WeaponGroup.crystalGround, Faction.crystal,
+      DamageType.explosive, 22, [2, 4, 7, 14, 30, 52, 86, 132], hits: 2),
+  AllySpec('S04', '수정 사수', 'Crystal Archer', WeaponGroup.crystalGround, Faction.crystal,
+      DamageType.explosive, 18, [3, 6, 11, 23, 45, 82, 136, 215]),
+  AllySpec('S05', '가시 추적자', 'Thorn Hunter', WeaponGroup.colonyClaw, Faction.colony,
+      DamageType.normal, 12, [2, 4, 7, 14, 30, 56, 95, 150]),
+  AllySpec('S06', '포자 투척수', 'Spore Slinger', WeaponGroup.colonySpore, Faction.colony,
+      DamageType.normal, 15, [2, 3, 7, 14, 38, 70, 110, 170]),
+  AllySpec('S07', '강철 수호기', 'Iron Warden', WeaponGroup.frontierHeavy, Faction.frontier,
+      DamageType.concussive, 10, [2, 4, 8, 16, 36, 64, 105, 150]),
+  AllySpec('S08', '유영 날개', 'Moonwing', WeaponGroup.colonyWing, Faction.colony,
+      DamageType.piercing, 45, [4, 8, 16, 35, 78, 145, 245, 380]),
+  AllySpec('S09', '하늘 정찰대', 'Sky Scout', WeaponGroup.frontierAir, Faction.frontier,
+      DamageType.concussive, 12, [1, 2, 4, 9, 20, 36, 58, 92], hits: 2),
+  AllySpec('S10', '수정 날개', 'Crystal Wing', WeaponGroup.crystalAir, Faction.crystal,
+      DamageType.explosive, 15, [1, 2, 4, 10, 19, 35, 58, 90], hits: 2),
+  AllySpec('S11', '고철 총잡이', 'Scrap Gunslinger', WeaponGroup.drifterGuns, Faction.drifters,
+      DamageType.normal, 16, [2, 4, 8, 16, 38, 68, 112, 175]),
+  AllySpec('S12', '균열 암살자', 'Rift Assassin', WeaponGroup.drifterBlade, Faction.drifters,
+      DamageType.piercing, 18, [2, 4, 8, 17, 36, 68, 112, 175]),
+  AllySpec('S13', '황야 폭격수', 'Wasteland Bomber', WeaponGroup.drifterGuns, Faction.drifters,
+      DamageType.explosive, 22, [3, 7, 14, 28, 56, 96, 164, 254]),
+  AllySpec('S14', '유랑 비행선', 'Drifter Airship', WeaponGroup.drifterAir, Faction.drifters,
+      DamageType.normal, 23, [3, 6, 11, 22, 51, 91, 148, 235]),
 ];
 
 String rankName(GameData game, Rank rank) =>

@@ -20,6 +20,7 @@ part 'units.dart';
 part 'lore.dart';
 part 'summon_guide.dart';
 part 'pixel.dart';
+part 'ranked_sprite.dart';
 part 'screens.dart';
 part 'privacy.dart';
 part 'login.dart';

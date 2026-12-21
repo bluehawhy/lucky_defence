@@ -167,8 +167,8 @@ class _UnitGuide extends StatelessWidget {
             style: TextStyle(color: selected.accent, fontSize: 20)),
         Text(selected.chapter(game), style: const TextStyle(color: amber, fontSize: 16)),
         const SizedBox(height: 4),
-        Text(t('유닛을 눌러 이야기와 등급별 능력치를 확인하세요.',
-            'Tap a unit for its story and stats by rank.'), style: _guideText),
+        Text(t('모든 유닛은 초급부터 신화까지 등장합니다. 유닛을 누르면 등급별 모습과 능력치를 볼 수 있어요.',
+            'Every unit appears from Common to Mythic. Tap to compare its looks and stats across ranks.'), style: _guideText),
         const SizedBox(height: 6),
         for (final unit in units) _unitCard(unit),
         const SizedBox(height: 12),
@@ -180,13 +180,16 @@ class _UnitGuide extends StatelessWidget {
           tilePadding: EdgeInsets.zero,
           title: Text(t('전체 동맹 소환 확률', 'All summon rates'), style: const TextStyle(color: amber)),
           children: [
+            Text(t('등급을 먼저 뽑은 뒤 유닛 ${allyPool.length}종 중 하나를 같은 확률로 뽑습니다. 개별 확률은 소환 한 번 기준의 근삿값입니다.',
+                'Rank is rolled first. Each of the ${allyPool.length} units is equally likely. Per-unit chances are rounded per summon.'),
+                style: _guideText),
             for (final rank in Rank.values)
               Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Text('${rankName(game, rank)}  ${rank.chance}  ·  ${t("각", "each")} ${rank.individualChance}',
-                      style: TextStyle(color: rank.color, fontSize: 16)),
-                  Text(rank.units.map((u) => u.label(game)).join(' · '), style: _guideText),
+                padding: const EdgeInsets.symmetric(vertical: 5),
+                child: Row(children: [
+                  Expanded(child: Text('${rankName(game, rank)}  ${rank.chance}',
+                      style: TextStyle(color: rank.color, fontSize: 16))),
+                  Text('${t("각", "each")} ≈ ${rank.individualChance}', style: _guideText),
                 ]),
               ),
           ],
@@ -230,22 +233,30 @@ class _UnitGuide extends StatelessWidget {
         const SizedBox(height: 6),
         Text(game.t(story.ko, story.en), style: _guideText),
         const Divider(),
-        for (final rank in Rank.values)
-          if (rank.attacks[unit.spriteId] case final attack?)
-            _rankDetails(rank, attack),
+        Text(game.t('무기 강화는 이 전투에서 같은 계열의 모든 등급에 적용됩니다.',
+            'Weapon upgrades apply to all ranks in this weapon group for this battle.'),
+            style: _guideText),
+        for (final rank in Rank.values) _rankDetails(unit, rank),
       ],
     );
   }
 
-  Widget _rankDetails(Rank rank, Attack attack) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 4),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('${rankName(game, rank)}  ·  ${rank.individualChance}',
-          style: TextStyle(fontSize: 16, color: rank.color)),
-      Text('${attack.label(game)}  ·  ${game.t("타격당 강화", "Upgrade per hit")} +${attack.bonus}',
-          style: _guideText),
-    ]),
-  );
+  Widget _rankDetails(AllySpec unit, Rank rank) {
+    final attack = unit.attackAt(rank);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(children: [
+        _rankPortrait(game, unit, rank, side: 52),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('${rankName(game, rank)}  ·  ≈ ${rank.individualChance}',
+              style: TextStyle(fontSize: 16, color: rank.color)),
+          Text('${attack.label(game)}  ·  ${game.t("타격당 강화", "Upgrade per hit")} +${attack.bonus}',
+              style: _guideText),
+        ])),
+      ]),
+    );
+  }
 }
 
 class _GuideCard extends StatelessWidget {

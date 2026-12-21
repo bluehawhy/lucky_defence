@@ -102,7 +102,12 @@ class FieldPainter extends CustomPainter {
           Paint()..color=(i==selected?cyan:amber)..style=PaintingStyle.stroke..strokeWidth=2);
       }
       final image = game.character(unit.type.spriteId);
-      sprite(c, image, imageBounds(image), at, extent, flip: at.dx<w*.5);
+      c.save();
+      c.translate(at.dx, at.dy);
+      if (at.dx < w * .5) c.scale(-1, 1);
+      c.translate(-extent / 2, -extent / 2);
+      _RankedSprite(image, unit.rank).paint(c, Size.square(extent));
+      c.restore();
       bar(c,at-Offset(0,extent*.54),extent*.56,1,
         unit.rank.color);
     }

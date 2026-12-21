@@ -131,70 +131,21 @@ const roundSpecs = <EnemySpec>[
 ];
 
 enum Rank {
-  common('초급', 'Common', 45000, {
-    'S02': Attack(2, 2, DamageType.concussive, 22, hits: 2),
-    'S05': Attack(2, 2, DamageType.normal, 22),
-    'S03': Attack(2, 2, DamageType.explosive, 22, hits: 2),
-    'S08': Attack(2, 2, DamageType.piercing, 30),
-    'S11': Attack(2, 2, DamageType.normal, 16),
-  }),
-  normal('일반', 'Normal', 28920, {
-    'S01': Attack(6, 6, DamageType.concussive, 15),
-    'S06': Attack(3, 3, DamageType.normal, 15),
-    'S04': Attack(7, 7, DamageType.explosive, 22),
-    'S07': Attack(5, 5, DamageType.piercing, 30),
-    'S12': Attack(4, 4, DamageType.piercing, 18),
-  }),
-  rare('희귀', 'Rare', 16920, {
-    'S01': Attack(12, 12, DamageType.concussive, 15),
-    'S08': Attack(7, 7, DamageType.normal, 15),
-    'S03': Attack(13, 13, DamageType.explosive, 22),
-    'S09': Attack(8, 8, DamageType.piercing, 22),
-    'S13': Attack(14, 14, DamageType.explosive, 22),
-  }),
-  unique('특수', 'Unique', 5500, {
-    'S07': Attack(14, 14, DamageType.concussive, 22, hits: 2),
-    'S05': Attack(14, 14, DamageType.normal, 15),
-    'S10': Attack(12, 12, DamageType.explosive, 15, hits: 2),
-    'S04': Attack(21, 21, DamageType.piercing, 30),
-    'S14': Attack(19, 19, DamageType.normal, 23),
-  }),
-  hidden('비밀', 'Hidden', 1200, {
-    'S07': Attack(36, 36, DamageType.concussive, 10),
-    'S06': Attack(43, 43, DamageType.normal, 15),
-    'S03': Attack(40, 40, DamageType.explosive, 15),
-    'S02': Attack(42, 42, DamageType.piercing, 30),
-    'S11': Attack(38, 38, DamageType.normal, 14),
-  }),
-  epic('영웅', 'Epic', 2400, {
-    'S09': Attack(50, 50, DamageType.concussive, 8, hits: 2),
-    'S08': Attack(70, 70, DamageType.normal, 15),
-    'S04': Attack(58, 58, DamageType.explosive, 9),
-    'S10': Attack(74, 74, DamageType.piercing, 22),
-    'S12': Attack(40, 40, DamageType.piercing, 12),
-  }),
-  legendary('전설', 'Legendary', 52, {
-    'S09': Attack(115, 115, DamageType.concussive, 8),
-    'S05': Attack(110, 110, DamageType.normal, 15),
-    'S10': Attack(48, 48, DamageType.explosive, 15),
-    'S06': Attack(58, 58, DamageType.piercing, 8),
-    'S13': Attack(96, 96, DamageType.explosive, 20),
-  }),
-  mythic('신화', 'Mythic', 8, {
-    'S07': Attack(150, 150, DamageType.concussive, 8),
-    'S06': Attack(130, 130, DamageType.normal, 13),
-    'S03': Attack(140, 140, DamageType.explosive, 8),
-    'S08': Attack(380, 380, DamageType.piercing, 45),
-    'S14': Attack(138, 138, DamageType.normal, 16),
-  });
+  common('초급', 'Common', 45000),
+  normal('일반', 'Normal', 28920),
+  rare('희귀', 'Rare', 16920),
+  unique('특수', 'Unique', 5500),
+  hidden('비밀', 'Hidden', 1200),
+  epic('영웅', 'Epic', 2400),
+  legendary('전설', 'Legendary', 52),
+  mythic('신화', 'Mythic', 8);
 
-  const Rank(this.label, this.englishLabel, this.weight, this.attacks);
+  const Rank(this.label, this.englishLabel, this.weight);
   final String label, englishLabel;
   final int weight;
-  final Map<String, Attack> attacks;
 
   String get chance => _percent(weight);
-  String get individualChance => _percent(weight / attacks.length);
+  String chancePerUnit(int count) => _percent(weight / count);
   static String _percent(num weight) =>
       '${(weight / 1000).toStringAsFixed(5).replaceFirst(RegExp(r'\.?0+$'), '')}%';
 

@@ -136,47 +136,47 @@ String _heroStory(GameData game, Hero hero) => switch (hero.spriteId) {
 
 String _unitRole(GameData game, AllySpec unit) => switch (unit.spriteId) {
   'S01' => game.t(
-    '소총으로 작은 적을 연달아 노립니다. 일반과 희귀 모두 제압형입니다.',
-    'Rifle fire favors small enemies. Both Normal and Rare scouts deal concussive damage.'),
+    '소총으로 작은 적을 빠르게 끊어냅니다. 화염 방패병과 함께 강화됩니다.',
+    'Picks off small enemies with rifle fire. Shares upgrades with Flame Guards.'),
   'S02' => game.t(
-    '초급은 화염으로 두 번 타격하고, 비밀 등급은 한 발로 방어력을 무시합니다.',
-    'Common guards strike twice with fire. Hidden guards fire a single armor-piercing shot.'),
+    '화염을 두 번 뿜어 작은 적을 제압합니다. 개척 사수와 소총 강화를 공유합니다.',
+    'Two bursts of flame favor small enemies. Shares rifle upgrades with Frontier Scouts.'),
   'S03' => game.t(
-    '큰 적을 상대하는 파쇄형입니다. 사거리가 짧아 길목 가까이에 두면 좋습니다.',
-    'Explosive strikes favor large targets. Deploy close to the path to make the most of the short reach.'),
+    '짧은 거리에서 두 번 찔러 큰 적을 노립니다. 수정 사수와 함께 강화됩니다.',
+    'Two close-range strikes favor large enemies. Shares upgrades with Crystal Archers.'),
   'S04' => game.t(
-    '수정 화살로 큰 적을 노립니다. 특수 등급은 관통형으로 바뀌어 두꺼운 장갑에 강합니다.',
-    'Crystal arrows excel against large enemies. Unique archers switch to piercing shots against heavy armor.'),
+    '묵직한 수정 화살을 한 발씩 쏩니다. 대형 적을 상대할 때 특히 강합니다.',
+    'Fires a single heavy crystal arrow. Excels against large targets.'),
   'S05' => game.t(
-    '짧은 발톱으로 길목의 적을 벱니다. 어느 등급이든 적 크기에 따른 피해 감소가 없습니다.',
-    'Short claws work best beside the path. All ranks deal full damage against every enemy size.'),
+    '길목 가까이에서 빠른 발톱 공격을 퍼붓습니다. 적 크기에 따른 피해 감소가 없습니다.',
+    'Fast claws are best beside the path. Enemy size never reduces their damage.'),
   'S06' => game.t(
-    '멀리서 포자를 던집니다. 전설 등급은 빠른 관통 공격으로 방어력을 무시합니다.',
-    'Hurls spores from a distance. Legendary slingers bypass armor with rapid piercing shots.'),
+    '가시 추적자보다 먼 거리에서 포자를 던집니다. 크기가 다른 적들이 섞여 나올 때 유용합니다.',
+    'Throws spores beyond a Thorn Hunter’s reach. Good against waves of mixed sizes.'),
   'S07' => game.t(
-    '긴 사거리의 중화기입니다. 일반은 장갑을 뚫고, 특수부터는 작은 적에 강합니다.',
-    'A long-range heavy weapon. Normal wardens pierce armor, while higher ranks excel against small targets.'),
+    '긴 사거리와 짧은 공격 주기로 작은 적을 집중 공격합니다.',
+    'Combines long reach with rapid fire to bring down small targets.'),
   'S08' => game.t(
-    '넓은 사거리로 여러 길목을 지킵니다. 초급과 신화는 관통형이고, 희귀와 영웅 등급은 표준형입니다.',
-    'Covers a wide area. Common and Mythic wings pierce armor. Rare and Epic wings deal normal damage.'),
+    '한 발을 준비하는 시간이 긴 대신 먼 거리에서 장갑을 뚫는 강한 일격을 날립니다.',
+    'Takes time to charge a heavy, long-range shot that ignores armor.'),
   'S09' => game.t(
-    '먼 거리에서 사격합니다. 희귀는 장갑을 뚫고, 영웅과 전설 등급은 빠르게 작은 적을 노립니다.',
-    'Fires from afar. Rare scouts pierce armor. Epic and Legendary scouts fire rapidly at small enemies.'),
+    '넓은 범위를 순찰하며 두 발씩 쏩니다. 멀리 있는 작은 적을 상대하기 좋습니다.',
+    'Fires in pairs across a wide area. Best against distant small targets.'),
   'S10' => game.t(
-    '상공에서 큰 적을 노립니다. 특수는 두 번 타격하고 영웅 등급은 방어력을 무시합니다.',
-    'Strikes large targets from above. Unique wings hit twice and Epic wings ignore armor.'),
+    '상공에서 한 번에 두 발을 쏴 큰 적을 공략합니다. 떨어진 두 길목이 모두 사거리에 들도록 배치해 보세요.',
+    'Fires two shots at large targets from the air. Position it to cover two turns at once.'),
   'S11' => game.t(
-    '고철 총으로 꾸준히 사격합니다. 초급과 비밀 모두 적의 크기에 따른 피해 감소가 없습니다.',
-    'Fires steady shots from a scrap gun. Common and Hidden shots deal full damage to every size.'),
+    '고철 총으로 적의 크기에 관계없이 꾸준히 피해를 줍니다. 황야 폭격수와 함께 강화됩니다.',
+    'Deals steady damage to enemies of every size. Shares upgrades with Wasteland Bombers.'),
   'S12' => game.t(
-    '두 등급 모두 단검으로 방어력을 무시합니다. 사거리가 짧아 적이 지나는 길에 바짝 붙여 두세요.',
-    'Daggers pierce armor at both ranks. Place this short-range fighter beside the path.'),
+    '단검으로 방어력을 무시합니다. 사거리가 짧아 길목 가까이 두면 좋습니다.',
+    'Daggers ignore armor. Place this short-range fighter beside the path.'),
   'S13' => game.t(
-    '무거운 포탄으로 한 번에 적 한 기를 노립니다. 희귀와 전설 모두 대형 적에 강합니다.',
-    'Fires a heavy shell at one enemy at a time. Both Rare and Legendary bombers favor large targets.'),
+    '무거운 포탄으로 큰 적 한 기를 노립니다. 고철 총잡이와 화기 강화를 공유합니다.',
+    'Fires a heavy shell at one large target. Shares firearm upgrades with Scrap Gunslingers.'),
   'S14' => game.t(
-    '상공에서 먼 길목까지 사격합니다. 특수와 신화 모두 크기에 상관없이 일정한 피해를 줍니다.',
-    'Covers distant turns from above. Unique and Mythic airships deal normal damage to every size.'),
+    '상공에서 멀리 있는 길목까지 포격합니다. 모든 크기의 적에게 같은 배율로 피해를 줍니다.',
+    'Bombards distant turns from the air. Deals normal damage to all enemy sizes.'),
   _ => '',
 };
 
