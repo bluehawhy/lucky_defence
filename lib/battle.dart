@@ -425,12 +425,15 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
         final level = _weaponLevel(group);
         final bonus = heroBonuses[group.index];
         final price = group.costAt(purchasedLevels[group.index]);
+        final names = [for (final unit in allyPool) if (unit.weapon == group) unit.label(game)];
         return ListTile(contentPadding:EdgeInsets.zero,
           title:Text('${groupName(game,group)}  Lv.$level',style:const TextStyle(fontSize:16)),
-          subtitle: bonus > 0
-              ? Text(t('영웅 시너지 +$bonus 포함', 'Includes +$bonus hero synergy'),
-                  style: const TextStyle(color: amber, fontSize: 13))
-              : null,
+          subtitle: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(names.join(' · ')),
+            if (bonus > 0)
+              Text(t('영웅 시너지 +$bonus 포함', 'Includes +$bonus hero synergy'),
+                  style: const TextStyle(color: amber, fontSize: 13)),
+          ]),
           trailing:TextButton(onPressed:coins>=price ? (){
             setState(() { coins-=price; purchasedLevels[group.index]++; });
             game.tap();
