@@ -775,27 +775,18 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     final name = unit.type.label(game);
     final count = group.length;
     final title = t('$rank $name ${count}기', '$rank $name, $count units');
-    final header = (_portraitWidth * .22).clamp(13.0, 19.0).toDouble();
+    final fontSize = (_portraitWidth * .23).clamp(12.0, 17.0).toDouble();
+    final countWidth = fontSize * (count < 10 ? .7 : 1.25);
     return press(title, () => _selectPortrait(group), frame(
-      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(height: header, child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(child: label(rank, header * .73, unit.rank.color)),
-            Expanded(child: Container(
-              color: ready ? amber : panel,
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: label('*$count', header * .86, ready ? bg : cream),
-            )),
-          ]),
-        ),
-        const SizedBox(height: 2),
-        // Keep even the highest-rank sprite decorations below the count.
-        Expanded(child: ClipRect(child: Stack(fit: StackFit.expand, children: [
-          _rankPortrait(game, unit.type, unit.rank),
-          if (marked) const Align(alignment: Alignment.bottomLeft,
-              child: Icon(Icons.check_circle, color: amber, size: 14)),
-        ]))),
-        Container(height: 3, color: unit.rank.color),
+      Stack(children: [
+        Positioned.fill(right: countWidth + 1, bottom: 3,
+            child: ClipRect(child: _rankPortrait(game, unit.type, unit.rank))),
+        Positioned(top: 0, right: 0, width: countWidth, height: fontSize * 1.12,
+            child: label('$count', fontSize, ready ? amber : cream)),
+        if (marked) const Positioned(left: 0, bottom: 3,
+            child: Icon(Icons.check_circle, color: amber, size: 14)),
+        Positioned(left: 0, right: 0, bottom: 0, height: 3,
+            child: ColoredBox(color: unit.rank.color)),
       ]),
       trim: marked ? amber : focused ? cyan : unit.rank.color,
       fill: marked ? const Color(0xff765331) : bg, pad: 6,
@@ -842,8 +833,8 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
 
   Widget _battleView() => Portrait(game, (w,h) {
       final inner = w*.95;
-      _portraitWidth = (inner - 2 * _stripPadding) / 5;
-      final stripHeight = _portraitWidth + 2 * _stripPadding;
+      _portraitWidth = inner * .164;
+      final stripHeight = inner * .165;
       final height = h - inner*.217 - stripHeight - math.max(45.0,inner*.106) - 10;
       // Keep the board still when the celebration temporarily replaces the clock.
       final reserved = roundSpecs[wave - 1].boss ? w * .09 : 0.0;
