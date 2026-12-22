@@ -48,6 +48,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   String t(String ko,String en) => game.t(ko,en);
   final strip = ScrollController();
   List<List<int>> _portraitGroups = [];
+  static const _stripPadding = 7.0;
   double _portraitWidth = 0;
   final musicOwner = Object();
   final bolts = <Bolt>[];
@@ -751,8 +752,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   }
 
   Widget portraitsBar(double w) {
-    _portraitWidth = w * .164;
-    return SizedBox(height: w * .165, child: frame(
+    return frame(
       defenders.isEmpty
           ? Center(child: label(t('소환을 눌러 아군을 배치하세요', 'Tap Summon to deploy your allies'), w * .042))
           : ListView.builder(
@@ -762,8 +762,8 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
               itemCount: _portraitGroups.length,
               itemBuilder: (_, index) => _portrait(_portraitGroups[index]),
             ),
-      pad: 7,
-    ));
+      pad: _stripPadding,
+    );
   }
 
   Widget _portrait(List<int> group) {
@@ -775,24 +775,27 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     final name = unit.type.label(game);
     final count = group.length;
     final title = t('$rank $name ${count}기', '$rank $name, $count units');
+    final header = (_portraitWidth * .22).clamp(13.0, 19.0).toDouble();
     return press(title, () => _selectPortrait(group), frame(
-      Stack(fit: StackFit.expand, children: [
-        _rankPortrait(game, unit.type, unit.rank),
-        Align(alignment: Alignment.topCenter, child: ColoredBox(
-          color: bg.withValues(alpha: .90),
-          child: Row(children: [
-            Expanded(child: label(rank, 9, unit.rank.color)),
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(height: header, child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(child: label(rank, header * .73, unit.rank.color)),
             Expanded(child: Container(
               color: ready ? amber : panel,
               padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: label('*$count', 12, ready ? bg : cream),
+              child: label('*$count', header * .86, ready ? bg : cream),
             )),
           ]),
-        )),
-        if (marked) const Align(alignment: Alignment.bottomLeft,
-            child: Icon(Icons.check_circle, color: amber, size: 14)),
-        Align(alignment: Alignment.bottomCenter,
-            child: Container(height: 3, color: unit.rank.color)),
+        ),
+        const SizedBox(height: 2),
+        // Keep even the highest-rank sprite decorations below the count.
+        Expanded(child: ClipRect(child: Stack(fit: StackFit.expand, children: [
+          _rankPortrait(game, unit.type, unit.rank),
+          if (marked) const Align(alignment: Alignment.bottomLeft,
+              child: Icon(Icons.check_circle, color: amber, size: 14)),
+        ]))),
+        Container(height: 3, color: unit.rank.color),
       ]),
       trim: marked ? amber : focused ? cyan : unit.rank.color,
       fill: marked ? const Color(0xff765331) : bg, pad: 6,
@@ -839,7 +842,9 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
 
   Widget _battleView() => Portrait(game, (w,h) {
       final inner = w*.95;
-      final height = h - inner*(.217+.165) - math.max(45.0,inner*.106) - 10;
+      _portraitWidth = (inner - 2 * _stripPadding) / 5;
+      final stripHeight = _portraitWidth + 2 * _stripPadding;
+      final height = h - inner*.217 - stripHeight - math.max(45.0,inner*.106) - 10;
       // Keep the board still when the celebration temporarily replaces the clock.
       final reserved = roundSpecs[wave - 1].boss ? w * .09 : 0.0;
       side = math.min(w, height - reserved);
@@ -867,7 +872,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
                   child: notice != null ? _celebration(notice, w) : _bossClock(w),
                 )),
           ])),
-          SizedBox(width:inner,child:portraitsBar(inner)),
+          SizedBox(width:inner,height:stripHeight,child:portraitsBar(inner)),
           SizedBox(width:inner,child:commands(inner)),
           const SizedBox(height:6),
         ]),
