@@ -88,15 +88,14 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   static const int allyLimit = 60;
   static const bossRewardRanks = <int, Rank>{
     5: Rank.rare,
-    10: Rank.unique,
-    15: Rank.hidden,
-    20: Rank.epic,
-    25: Rank.epic,
-    30: Rank.legendary,
-    35: Rank.legendary,
-    40: Rank.legendary,
-    45: Rank.mythic,
-    50: Rank.mythic,
+    10: Rank.rare,
+    15: Rank.unique,
+    20: Rank.unique,
+    25: Rank.hidden,
+    30: Rank.hidden,
+    35: Rank.epic,
+    40: Rank.epic,
+    45: Rank.legendary,
   };
   int get _regularCount => defenders.where((unit) => !unit.bonusSlot).length;
   Rank? _rewardRank;
@@ -287,7 +286,8 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
         coins += target.boss ? 32 : 9;
         if (target.boss) {
           _dragging = null;
-          _rewardRank = bossRewardRanks[wave]!;
+          // The final boss ends the reward sequence without a unit picker.
+          _rewardRank = bossRewardRanks[wave];
         }
         target = null;
       }
