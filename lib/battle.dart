@@ -776,18 +776,12 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     final count = group.length;
     final title = t('$rank $name ${count}기', '$rank $name, $count units');
     return press(title, () => _selectPortrait(group), frame(
-      Stack(fit: StackFit.expand, children: [
+      Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
         _rankPortrait(game, unit.type, unit.rank),
-        Align(alignment: Alignment.topCenter, child: ColoredBox(
-          color: bg.withValues(alpha: .90),
-          child: Row(children: [
-            Expanded(child: label(rank, 9, unit.rank.color)),
-            Expanded(child: Container(
-              color: ready ? amber : panel,
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: label('*$count', 12, ready ? bg : cream),
-            )),
-          ]),
+        Positioned(top: -5, right: -5, child: Container(
+          color: ready ? amber : panel,
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: label('*$count', 12, ready ? bg : cream),
         )),
         if (marked) const Align(alignment: Alignment.bottomLeft,
             child: Icon(Icons.check_circle, color: amber, size: 14)),
