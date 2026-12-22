@@ -100,6 +100,17 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   Rank? _rewardRank;
   AllySpec? _rewardChoice;
   int selectedDefenderIndex = -1;
+  static const int _salePrice = 10;
+  bool _selectedByTap = false;
+
+  Defender? get _saleTarget {
+    if (!_selectedByTap || !active || paused || lost || won || _rewardRank != null) return null;
+    final index = selectedDefenderIndex;
+    if (index < 0 || index >= defenders.length) return null;
+    final unit = defenders[index];
+    return unit.rank == Rank.normal ? unit : null;
+  }
+
   static const regularWaveMs = 15000;
   static const bossWaveMs = 60000;
   int get waveDurationMs => roundSpecs[wave - 1].boss ? bossWaveMs : regularWaveMs;
@@ -174,8 +185,8 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     });
   }
 
-  // Rebuild only when the roster changes. Merges shift individual field indices.
-  void _refreshPortraits() {
+  // Merges and sales shift individual field indices.
+  void _refreshPortraits({bool revealNewest = true}) {
     final groups = <(AllySpec, Rank), List<int>>{};
     for (var i = 0; i < defenders.length; i++) {
       final unit = defenders[i];
@@ -186,9 +197,12 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
         for (final rank in Rank.values)
           if (groups[(type, rank)] case final indices?) indices,
     ];
+    if (!revealNewest) return;
     // The new unit can belong to a stack anywhere in the sorted strip.
+    final newest = defenders.last;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !strip.hasClients) return;
+      if (!mounted || !strip.hasClients || defenders.isEmpty ||
+          !identical(defenders.last, newest)) return;
       final index = _portraitGroups.indexWhere((group) => group.contains(defenders.length - 1));
       if (index < 0) return;
       final position = strip.position;
@@ -361,6 +375,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   void _onAllyAdded(Defender unit, {required bool merged}) {
     _dragging = null;
     selectedForCombine.clear();
+    _selectedByTap = false;
     selectedDefenderIndex = defenders.length - 1;
     _refreshPortraits();
     if (hero.bonusRequirement != null) _refreshHeroBonuses();
@@ -474,6 +489,25 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     });
   }
 
+  void _sellAlly(Defender unit) {
+    // Reject a stale tap if the selection changed while the button was pressed.
+    if (!mounted || modal || _dragging != null || !identical(_saleTarget, unit)) return;
+    setState(() {
+      defenders.removeAt(selectedDefenderIndex);
+      coins += _salePrice;
+      selectedDefenderIndex = -1;
+      _selectedByTap = false;
+      selectedForCombine.clear();
+      if (identical(mergingUnit, unit)) mergingUnit = null;
+      _refreshPortraits(revealNewest: false);
+      if (hero.bonusRequirement != null) _refreshHeroBonuses();
+      _settleAfterPlacement(defenders);
+    });
+    game.tap();
+    flash(t('${unit.type.label(game)} 1기 판매 · +$_salePrice 골드',
+        'Sold 1 ${unit.type.label(game)} · +$_salePrice gold'));
+  }
+
   bool get canCombine {
     if (selectedForCombine.length != 3) return false;
     final chosen = selectedForCombine.map((i) => defenders[i]).toList();
@@ -511,6 +545,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   void _selectPortrait(List<int> group) {
     setState(() {
       _dragging = null;
+      _selectedByTap = true;
       final marked = group.any(selectedForCombine.contains);
       selectedForCombine.clear();
       final current = group.indexOf(selectedDefenderIndex);
@@ -675,6 +710,40 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     ]),pad:8)),
   ]);
 
+  Widget _sellButton(Defender unit) {
+    final center = unit.position * side;
+    final radius = side * _allyExtent(defenders.length) / 2;
+    const width = 66.0, height = 40.0;
+    final name = unit.type.label(game);
+    return Positioned(
+      key: ObjectKey(unit),
+      left: (center.dx + radius * .65).clamp(0.0, math.max(0.0, side - width)).toDouble(),
+      top: (center.dy - radius * .75 - height).clamp(0.0, math.max(0.0, side - height)).toDouble(),
+      width: width, height: height,
+      child: press(t('$name 1기 판매, $_salePrice 골드', 'Sell 1 $name for $_salePrice gold'),
+        () => _sellAlly(unit),
+        Container(
+          margin: const EdgeInsets.symmetric(vertical: 5),
+          decoration: BoxDecoration(
+            color: panel,
+            border: Border.all(color: amber, width: 2),
+            borderRadius: BorderRadius.circular(6),
+            boxShadow: const [BoxShadow(color: bg, offset: Offset(0, 2))],
+          ),
+          child: Center(child: FittedBox(fit: BoxFit.scaleDown, child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              label(t('판매', 'Sell'), 14),
+              const SizedBox(width: 4),
+              tile(game.atlas, const Rect.fromLTRB(401,788,432,818), side: 13),
+              label(' $_salePrice', 14, amber),
+            ],
+          ))),
+        ),
+      ),
+    );
+  }
+
   Widget field(double w) => SizedBox.square(dimension:w,child:GestureDetector(
     behavior:HitTestBehavior.opaque,
     onTapUp:(details){
@@ -682,7 +751,9 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       if ((point/side-heroSpot).distance<.061) { info(); return; }
       setState(() {
         selectedForCombine.clear();
+        _dragging = null;
         selectedDefenderIndex = unitAt(point);
+        _selectedByTap = selectedDefenderIndex >= 0;
       });
     },
     onPanDown: _grabSelected,
@@ -846,6 +917,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
             Positioned(top: above, left: (w-side)/2, child:Stack(
             alignment:Alignment.center,children:[
               field(side),
+              if (_saleTarget case final target?) _sellButton(target),
               if (below<w*.09) Positioned(bottom:side*.018,left:side*.03,right:side*.03,child:IgnorePointer(
                 child:Center(child:Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:3),
                   color:const Color(0xd4100e29),child:label(selection(),side*.034,canCombine ? amber : cream))))),
