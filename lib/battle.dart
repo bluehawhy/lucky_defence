@@ -47,6 +47,8 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   GameData get game => widget.game;
   String t(String ko,String en) => game.t(ko,en);
   final strip = ScrollController();
+  List<List<int>> _portraitGroups = [];
+  double _portraitWidth = 0;
   final musicOwner = Object();
   final bolts = <Bolt>[];
   final fadingEnemies = <FadingEnemy>[];
@@ -159,9 +161,31 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     });
   }
 
-  void revealLast() {
+  // Rebuild only when the roster changes. Merges shift individual field indices.
+  void _refreshPortraits() {
+    final groups = <(AllySpec, Rank), List<int>>{};
+    for (var i = 0; i < defenders.length; i++) {
+      final unit = defenders[i];
+      (groups[(unit.type, unit.rank)] ??= <int>[]).add(i);
+    }
+    _portraitGroups = [
+      for (final type in allyPool)
+        for (final rank in Rank.values)
+          if (groups[(type, rank)] case final indices?) indices,
+    ];
+    // The new unit can belong to a stack anywhere in the sorted strip.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (strip.hasClients) strip.jumpTo(strip.position.maxScrollExtent);
+      if (!mounted || !strip.hasClients) return;
+      final index = _portraitGroups.indexWhere((group) => group.contains(defenders.length - 1));
+      if (index < 0) return;
+      final position = strip.position;
+      final left = index * _portraitWidth;
+      final right = left + _portraitWidth;
+      if (left < position.pixels) {
+        strip.jumpTo(left);
+      } else if (right > position.pixels + position.viewportDimension) {
+        strip.jumpTo(math.min(position.maxScrollExtent, right - position.viewportDimension));
+      }
     });
   }
 
@@ -318,6 +342,9 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
 
   void _onAllyAdded(Defender unit, {required bool merged}) {
     _dragging = null;
+    selectedForCombine.clear();
+    selectedDefenderIndex = defenders.length - 1;
+    _refreshPortraits();
     if (hero.bonusRequirement != null) _refreshHeroBonuses();
     _settleAfterPlacement(defenders);
     final celebrate = unit.rank.index >= Rank.hidden.index;
@@ -347,9 +374,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       final entry = allyPool[random.nextInt(allyPool.length)];
       final result = Defender(entry, rank, position: _randomAllyPosition());
       defenders.add(result);
-      selectedDefenderIndex = defenders.length - 1;
       _onAllyAdded(result, merged: false);
-      revealLast();
     });
   }
 
@@ -378,26 +403,30 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       }
       final result = Defender(entry, nextRank, position: _clampToFriendlyZone(position));
       defenders.add(result);
-      selectedForCombine.clear();
-      selectedDefenderIndex = defenders.length - 1;
       _onAllyAdded(result, merged: true);
-      revealLast();
       flash(t('조합 성공  ','Merged  ') + result.type.label(game));
     });
   }
 
 
-  void select(int i) {
+  bool _mergeable(List<int> group) =>
+      group.length >= 3 && defenders[group.first].rank != Rank.mythic;
+
+  void _selectPortrait(List<int> group) {
     setState(() {
       _dragging = null;
-      selectedDefenderIndex = i;
-      if (selectedForCombine.remove(i)) return;
-      if (selectedForCombine.length == 3) selectedForCombine.clear();
-      selectedForCombine.add(i);
+      final marked = group.any(selectedForCombine.contains);
+      selectedForCombine.clear();
+      final current = group.indexOf(selectedDefenderIndex);
+      if (!marked && _mergeable(group)) {
+        // Keep the focused unit in the trio, even when there are extra copies.
+        selectedDefenderIndex = current < 0 ? group.first : group[current];
+        selectedForCombine.add(selectedDefenderIndex);
+        selectedForCombine.addAll(group.where((i) => i != selectedDefenderIndex).take(2));
+      } else {
+        selectedDefenderIndex = group[(current + 1) % group.length];
+      }
     });
-    if (selectedForCombine.length==3 && !canCombine) {
-      flash(t('신화를 제외한 같은 종류·등급 3기를 선택하세요','Select 3 identical units below mythic'));
-    }
   }
 
   Future<void> info() async {
@@ -546,7 +575,10 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     onTapUp:(details){
       final point = details.localPosition;
       if ((point/side-heroSpot).distance<.061) { info(); return; }
-      setState(() => selectedDefenderIndex=unitAt(point));
+      setState(() {
+        selectedForCombine.clear();
+        selectedDefenderIndex = unitAt(point);
+      });
     },
     onPanDown: _grabSelected,
     onPanStart: (details) => _moveSelected(details.localPosition),
@@ -610,40 +642,53 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     )));
   }
 
-  List<int> get _defenderListOrder {
-    final indexes = List<int>.generate(defenders.length, (index) => index);
-    indexes.sort((left, right) {
-      final typeOrder = allyPool.indexOf(defenders[left].type)
-          .compareTo(allyPool.indexOf(defenders[right].type));
-      if (typeOrder != 0) return typeOrder;
-      return defenders[left].rank.index.compareTo(defenders[right].rank.index);
-    });
-    return indexes;
+  Widget portraitsBar(double w) {
+    _portraitWidth = w * .164;
+    return SizedBox(height: w * .165, child: frame(
+      defenders.isEmpty
+          ? Center(child: label(t('소환을 눌러 아군을 배치하세요', 'Tap Summon to deploy your allies'), w * .042))
+          : ListView.builder(
+              controller: strip,
+              scrollDirection: Axis.horizontal,
+              itemExtent: _portraitWidth,
+              itemCount: _portraitGroups.length,
+              itemBuilder: (_, index) => _portrait(_portraitGroups[index]),
+            ),
+      pad: 7,
+    ));
   }
 
-  Widget portraitsBar(double w) {
-    final order = _defenderListOrder;
-    return SizedBox(height:w*.165,child:frame(
-    defenders.isEmpty ? Center(child:label(t('소환을 눌러 아군을 배치하세요','Tap Summon to deploy your allies'),w*.042))
-    : ListView.builder(controller:strip,scrollDirection:Axis.horizontal,
-      itemCount:defenders.length,itemBuilder:(_,listIndex){
-        final i = order[listIndex];
-        final unit=defenders[i];
-        final marked=selectedForCombine.contains(i);
-        final name=unit.type.label(game);
-        return SizedBox(width:w*.164,child:press(name,()=>select(i),
-          frame(Stack(fit:StackFit.expand,children:[
-            _rankPortrait(game, unit.type, unit.rank),
-            Align(alignment:Alignment.topCenter,child:Container(
-              padding:const EdgeInsets.symmetric(horizontal:3,vertical:1),
-              color:bg.withValues(alpha:.86),
-              child:label(rankName(game,unit.rank),9,unit.rank.color),
+  Widget _portrait(List<int> group) {
+    final unit = defenders[group.first];
+    final marked = group.any(selectedForCombine.contains);
+    final focused = group.contains(selectedDefenderIndex);
+    final ready = _mergeable(group);
+    final rank = rankName(game, unit.rank);
+    final name = unit.type.label(game);
+    final count = group.length;
+    final title = t('$rank $name ${count}기', '$rank $name, $count units');
+    return press(title, () => _selectPortrait(group), frame(
+      Stack(fit: StackFit.expand, children: [
+        _rankPortrait(game, unit.type, unit.rank),
+        Align(alignment: Alignment.topCenter, child: ColoredBox(
+          color: bg.withValues(alpha: .90),
+          child: Row(children: [
+            Expanded(child: label(rank, 9, unit.rank.color)),
+            Expanded(child: Container(
+              color: ready ? amber : panel,
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: label('*$count', 12, ready ? bg : cream),
             )),
-            if (marked) const Align(alignment:Alignment.topRight,child:Icon(Icons.check_circle,color:amber,size:15)),
-            Align(alignment:Alignment.bottomCenter,child:Container(height:3,color:unit.rank.color)),
-          ]),trim:marked ? amber : unit.rank.color,
-            fill:marked ? const Color(0xff765331) : bg,pad:6)));
-      }),pad:7));
+          ]),
+        )),
+        if (marked) const Align(alignment: Alignment.bottomLeft,
+            child: Icon(Icons.check_circle, color: amber, size: 14)),
+        Align(alignment: Alignment.bottomCenter,
+            child: Container(height: 3, color: unit.rank.color)),
+      ]),
+      trim: marked ? amber : focused ? cyan : unit.rank.color,
+      fill: marked ? const Color(0xff765331) : bg, pad: 6,
+    ));
   }
 
   Widget commands(double w) => SizedBox(height:math.max(45.0,w*.106),child:Row(
@@ -653,7 +698,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       Expanded(flex:3,child:artButton(game,const Rect.fromLTRB(209,1479,349,1531),
         '조합','Merge',(){
           if (canCombine) { combineSelected(); }
-          else { flash(t('같은 종류·등급 3기를 선택하세요 (신화 제외)','Select 3 matching units below mythic')); }
+          else { flash(t('금색 수량이 표시된 초상화를 먼저 누르세요','Tap a portrait with a gold count first')); }
         },icon:Icons.swap_horiz)),
       Expanded(flex:3,child:artButton(game,const Rect.fromLTRB(354,1479,493,1531),
         '강화','Upgrade',upgrade,icon:Icons.hardware)),
@@ -661,9 +706,10 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
 
   String selection() {
     if (tip.isNotEmpty) return tip;
-    if (selectedForCombine.isNotEmpty) {
-      return canCombine ? t('조합 가능  3 / 3  ·  다음 등급 무작위 소환','Merge ready  3 / 3')
-        : t('조합 선택  ${selectedForCombine.length} / 3  ·  같은 종류와 등급','Merge  ${selectedForCombine.length} / 3  ·  Match type and rank');
+    if (canCombine) {
+      final unit = defenders[selectedForCombine.first];
+      final name = '${rankName(game, unit.rank)} ${unit.type.label(game)}';
+      return t('$name 3기 선택 · 조합 가능', '$name ×3 · Merge ready');
     }
     if (selectedDefenderIndex < 0) return t('아군을 선택한 뒤 드래그하세요','Tap an ally, then drag it');
     final unit = defenders[selectedDefenderIndex];

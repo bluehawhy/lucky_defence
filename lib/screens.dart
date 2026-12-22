@@ -431,8 +431,8 @@ class _SettingsPageState extends State<SettingsPage> {
       Padding(padding:EdgeInsets.symmetric(vertical:w*.014,horizontal:w*.045), child:SizedBox(
         height:w*.138,child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Expanded(child:artButton(game,const Rect.fromLTRB(540,1455,757,1525),'고객 지원','Help',() =>
-            popup(context,t('고객 지원','Help'),Text(t('아군을 누르면 사거리가 표시되고, 드래그하면 이동합니다.\n\n아래 목록에서 같은 종류와 등급의 아군 3기를 선택한 뒤 조합을 누르세요.\n\n배경 음악이 들리지 않으면 기기 음량과 브라우저의 소리 권한을 확인하세요.\n\n이메일을 연동하면 닉네임과 최고 기록이 계정에 저장됩니다.\n\n글꼴  배달의민족 도현 · SIL OFL 1.1',
-              'Tap an ally to see range. Drag to move. Select three matching portraits of the same rank and tap Merge.\n\nCheck device volume and browser sound permissions for music. Link your email to sync your nickname and best run.\n\nFont  Do Hyeon · SIL OFL 1.1'))),icon:Icons.headset)),
+            popup(context,t('고객 지원','Help'),Text(t('아군을 누르면 사거리가 표시되고, 드래그하면 이동합니다.\n\n같은 종류와 등급의 아군은 하단 초상화 한 칸에 모입니다. 수량이 금색인 초상화를 누르면 3기가 선택됩니다. 조합을 눌러 합치거나 초상화를 다시 눌러 취소하세요.\n\n배경 음악이 들리지 않으면 기기 음량과 브라우저의 소리 권한을 확인하세요.\n\n이메일을 연동하면 닉네임과 최고 기록이 계정에 저장됩니다.\n\n글꼴  배달의민족 도현 · SIL OFL 1.1',
+              'Tap an ally to see range. Drag to move. Matching units share a portrait. Tap a gold count to select three units, then tap Merge. Tap the portrait again to cancel.\n\nCheck device volume and browser sound permissions for music. Link your email to sync your nickname and best run.\n\nFont  Do Hyeon · SIL OFL 1.1'))),icon:Icons.headset)),
           SizedBox(width:w*.022),
           Expanded(child: button(t('개인정보', 'Privacy'), () {
             game.tap();
