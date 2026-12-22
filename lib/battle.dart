@@ -48,10 +48,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   String t(String ko,String en) => game.t(ko,en);
   final strip = ScrollController();
   List<List<int>> _portraitGroups = [];
-  static const _stripPadding = 7.0;
   double _portraitWidth = 0;
-  double get _countSize => (_portraitWidth * .23).clamp(12.0, 18.0).toDouble();
-  double get _countLift => _countSize * .34;
   final musicOwner = Object();
   final bolts = <Bolt>[];
   final fadingEnemies = <FadingEnemy>[];
@@ -754,7 +751,8 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   }
 
   Widget portraitsBar(double w) {
-    return frame(
+    _portraitWidth = w * .164;
+    return SizedBox(height: w * .165, child: frame(
       defenders.isEmpty
           ? Center(child: label(t('소환을 눌러 아군을 배치하세요', 'Tap Summon to deploy your allies'), w * .042))
           : ListView.builder(
@@ -764,8 +762,8 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
               itemCount: _portraitGroups.length,
               itemBuilder: (_, index) => _portrait(_portraitGroups[index]),
             ),
-      pad: _stripPadding,
-    );
+      pad: 7,
+    ));
   }
 
   Widget _portrait(List<int> group) {
@@ -777,33 +775,28 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     final name = unit.type.label(game);
     final count = group.length;
     final title = t('$rank $name ${count}기', '$rank $name, $count units');
-    final countHeight = _countSize * 1.12;
-    return press(title, () => _selectPortrait(group), Stack(children: [
-      // Keep the count inside the scroll viewport while it straddles the frame.
-      Positioned.fill(top: _countLift, child: frame(
-        Stack(children: [
-          Positioned.fill(top: countHeight - _countLift - 6, bottom: 3,
-              child: ClipRect(child: _rankPortrait(game, unit.type, unit.rank))),
-          if (marked) const Positioned(left: 0, bottom: 3,
-              child: Icon(Icons.check_circle, color: amber, size: 14)),
-          Positioned(left: 0, right: 0, bottom: 0, height: 3,
-              child: ColoredBox(color: unit.rank.color)),
-        ]),
-        trim: marked ? amber : focused ? cyan : unit.rank.color,
-        fill: marked ? const Color(0xff765331) : bg, pad: 6,
-      )),
-      Positioned(top: 0, right: 2, left: 2, height: countHeight,
-        child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight,
-          child: Text('*$count', maxLines: 1, style: TextStyle(
-            fontSize: _countSize, height: 1.12, color: ready ? amber : cream,
-            shadows: const [
-              Shadow(color: bg, offset: Offset(-1, -1)),
-              Shadow(color: bg, offset: Offset(1, -1)),
-              Shadow(color: bg, offset: Offset(-1, 1)),
-              Shadow(color: bg, offset: Offset(1, 1)),
-            ],
-          )))),
-    ]));
+    return press(title, () => _selectPortrait(group), frame(
+      Stack(fit: StackFit.expand, children: [
+        _rankPortrait(game, unit.type, unit.rank),
+        Align(alignment: Alignment.topCenter, child: ColoredBox(
+          color: bg.withValues(alpha: .90),
+          child: Row(children: [
+            Expanded(child: label(rank, 9, unit.rank.color)),
+            Expanded(child: Container(
+              color: ready ? amber : panel,
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: label('*$count', 12, ready ? bg : cream),
+            )),
+          ]),
+        )),
+        if (marked) const Align(alignment: Alignment.bottomLeft,
+            child: Icon(Icons.check_circle, color: amber, size: 14)),
+        Align(alignment: Alignment.bottomCenter,
+            child: Container(height: 3, color: unit.rank.color)),
+      ]),
+      trim: marked ? amber : focused ? cyan : unit.rank.color,
+      fill: marked ? const Color(0xff765331) : bg, pad: 6,
+    ));
   }
 
   Widget commands(double w) => SizedBox(height:math.max(45.0,w*.106),child:Row(
@@ -846,9 +839,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
 
   Widget _battleView() => Portrait(game, (w,h) {
       final inner = w*.95;
-      _portraitWidth = (inner - 2 * _stripPadding) / 6;
-      final stripHeight = _portraitWidth + _countLift + 2 * _stripPadding;
-      final height = h - inner*.217 - stripHeight - math.max(45.0,inner*.106) - 10;
+      final height = h - inner*(.217+.165) - math.max(45.0,inner*.106) - 10;
       // Keep the board still when the celebration temporarily replaces the clock.
       final reserved = roundSpecs[wave - 1].boss ? w * .09 : 0.0;
       side = math.min(w, height - reserved);
@@ -876,7 +867,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
                   child: notice != null ? _celebration(notice, w) : _bossClock(w),
                 )),
           ])),
-          SizedBox(width:inner,height:stripHeight,child:portraitsBar(inner)),
+          SizedBox(width:inner,child:portraitsBar(inner)),
           SizedBox(width:inner,child:commands(inner)),
           const SizedBox(height:6),
         ]),
