@@ -1,7 +1,8 @@
 part of 'main.dart';
 
 // The painter, hit areas and spacing use the same fraction of the board width.
-double _allyExtent(int count) => count > 30 ? .072
+// Repeated wave rewards can take a full roster beyond the old 69-unit ceiling.
+double _allyExtent(int count) => count > 90 ? .060 : count > 30 ? .072
     : count > 18 ? .083 : count > 10 ? .096 : .115;
 
 const _yardCenter = Offset(.5, .464);

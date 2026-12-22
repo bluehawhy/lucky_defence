@@ -2,7 +2,7 @@
 
 각 그림을 누르면 투명 이미지을 열 수 있습니다. 같은 번호의 [게임용 WebP](../../../assets/sprites/characters)를 전장과 초상화에 공통으로 사용합니다.
 
-## 소환 유닛 14종
+## 소환 유닛 15종
 
 ### 개척단
 
@@ -18,9 +18,9 @@
 
 ### 균사 군락
 
-| S05 · 가시 추적자 | S06 · 포자 투척수 | S08 · 유영 날개 |
-|:---:|:---:|:---:|
-| [<img src="S05.png" width="150" alt="가시 추적자">](S05.png) | [<img src="S06.png" width="150" alt="포자 투척수">](S06.png) | [<img src="S08.png" width="150" alt="유영 날개">](S08.png) |
+| S05 · 가시 추적자 | S06 · 포자 투척수 | S08 · 유영 날개 | S15 · 잠복 사냥꾼 |
+|:---:|:---:|:---:|:---:|
+| [<img src="S05.png" width="150" alt="가시 추적자">](S05.png) | [<img src="S06.png" width="150" alt="포자 투척수">](S06.png) | [<img src="S08.png" width="150" alt="유영 날개">](S08.png) | [<img src="../../../assets/sprites/characters/S15.webp" width="150" alt="잠복 사냥꾼">](../../../assets/sprites/characters/S15.webp) |
 
 ### 유랑단
 

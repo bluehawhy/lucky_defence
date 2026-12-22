@@ -82,10 +82,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
 
   final selectedForCombine = <int>{};
   late Hero hero;
-  int _lancersSinceReward = 0;
-  static const _lancerGoal = 4;
-  static const _lancerReward = 2;
-  bool get _hasZero => hero.spriteId == 'H18';
+  int _recruitProgress = 0;
   Timer? timer;
   int coins = 120, wave = 1, kills = 0;
   static const int enemyLimit = 100;
@@ -202,7 +199,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
           if (groups[(type, rank)] case final indices?) indices,
     ];
     if (!revealNewest) return;
-    // Follow the original acquisition, even if Zero also added two units.
+    // Keep the player's original pick focused when a hero grants extra units.
     final indexToReveal = selectedDefenderIndex;
     final acquired = defenders[indexToReveal];
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -312,12 +309,37 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     }
   }
 
+  // Grant bonus units directly, without charging gold or triggering recruit rewards.
+  void _grantExtras(AllySpec type, int count) {
+    for (var i = 0; i < count; i++) {
+      defenders.add(Defender(type, Rank.common, position: _randomAllyPosition()));
+    }
+  }
+
+  void _startWaveRewards() {
+    final messages = <String>[];
+    if (wave > 1) messages.add(t('웨이브 시작 · 골드 +25', 'Next wave · +25 gold'));
+    final reward = hero.waveReward;
+    if (reward != null && random.nextInt(100) < reward.percent) {
+      final type = allyPool.firstWhere((unit) => unit.spriteId == reward.spriteId);
+      _grantExtras(type, 1);
+      // A passive reinforcement must not change the current selection or scroll.
+      _refreshPortraits(revealNewest: false);
+      _settleAfterPlacement(defenders);
+      messages.add(t('이리스 · 초급 ${type.label(game)} +1기',
+          'Iris · +1 Common ${type.label(game)}'));
+    }
+    if (messages.isNotEmpty) flash(messages.join('  ·  '));
+  }
+
   void _spawnDue() {
     final total = enemiesThisWave;
     final spec = roundSpecs[wave - 1];
     // Multiple enemies can arrive in one tick. Stagger their positions by age.
     while (spawned < total && invaders.length < enemyLimit &&
         spawned * waveDurationMs <= waveElapsedMs * total) {
+      // The first spawn happens exactly once, including wave 1 and boss waves.
+      if (spawned == 0) _startWaveRewards();
       final regular = spec.boss && spawned > 0;
       final enemy = Invader(regular ? roundSpecs[wave - 2] : spec);
       final ageMs = waveElapsedMs - spawned * waveDurationMs / total;
@@ -350,7 +372,6 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
         spawned = 0;
         coins += 25;
         game.saveBattle(wave, elapsed, coins);
-        flash(t('웨이브 시작 · 골드 +25','Next wave · +25 gold'));
         _spawnDue();
       }
       if (bossTimedOut || invaders.length >= enemyLimit) {
@@ -385,20 +406,21 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     selectedForCombine.clear();
     _selectedByTap = false;
     selectedDefenderIndex = defenders.length - 1;
-    if (_hasZero && unit.type.spriteId == 'S03') {
-      _lancersSinceReward++;
-      if (_lancersSinceReward == _lancerGoal) {
-        _lancersSinceReward = 0;
-        // Like boss picks, these bypass the summon cap. Never count them again.
-        for (var i = 0; i < _lancerReward; i++) {
-          defenders.add(Defender(unit.type, Rank.common, position: _randomAllyPosition()));
-        }
-        final reward = t('제로 · 초급 수정 돌격수 +$_lancerReward기',
-            'Zero · +$_lancerReward Common Crystal Lancers');
+    final rule = hero.recruitReward;
+    if (rule != null && unit.type.spriteId == rule.spriteId) {
+      _recruitProgress++;
+      final name = unit.type.label(game);
+      if (_recruitProgress >= rule.every) {
+        _recruitProgress = 0;
+        if (rule.copies > 0) _grantExtras(unit.type, rule.copies);
+        coins += rule.gold;
+        final effect = rule.gold > 0
+            ? t('골드 +${rule.gold}', '+${rule.gold} gold')
+            : t('초급 $name +${rule.copies}기', '+${rule.copies} Common $name');
+        final reward = '${heroName(game, hero)} · $effect';
         notice = notice == null ? reward : '$notice  ·  $reward';
       } else {
-        notice ??= t('제로 · 수정 돌격수 $_lancersSinceReward/$_lancerGoal',
-            'Zero · Crystal Lancers $_lancersSinceReward/$_lancerGoal');
+        notice ??= '${heroName(game, hero)} · $name $_recruitProgress/${rule.every}';
       }
     }
     if (notice != null) flash(notice);
@@ -584,15 +606,16 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
 
   Future<void> info() async {
     modal = true;
+    final rule = hero.recruitReward;
     await popup(context,heroName(game,hero),Column(children:[
       characterTile(game.character(hero.spriteId), side: 96),
       label(hero.faction.title(game), 17, hero.faction.accent),
       Text(heroAttackLabel(game, hero)),
       Text(ability(game,hero)),
-      if (_hasZero)
+      if (rule != null && rule.every > 1)
         Padding(padding: const EdgeInsets.only(top: 8), child: Text(
-          t('수정 돌격수 획득 진행도  ·  $_lancersSinceReward/$_lancerGoal',
-              'Crystal Lancers toward next reward  ·  $_lancersSinceReward/$_lancerGoal'),
+          t('획득 진행도  ·  $_recruitProgress/${rule.every}',
+              'Progress toward next reward  ·  $_recruitProgress/${rule.every}'),
           style: const TextStyle(color: cyan),
         )),
       const SizedBox(height: 12),

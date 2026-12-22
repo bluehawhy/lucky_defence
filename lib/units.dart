@@ -69,6 +69,8 @@ class Hero {
     this.weaponBonus = 0,
     this.allFactions = false,
     this.bonusRequirement,
+    this.recruitReward,
+    this.waveReward,
   });
   final String spriteId, name;
   final Faction faction;
@@ -77,6 +79,8 @@ class Hero {
   final int startGold, weaponBonus;
   final bool allFactions;
   final ({String spriteId, int count})? bonusRequirement;
+  final ({String spriteId, int every, int copies, int gold})? recruitReward;
+  final ({String spriteId, int percent})? waveReward;
 
   int activeWeaponBonus(List<Defender> allies) {
     final requirement = bonusRequirement;
@@ -97,23 +101,28 @@ const List<Hero> heroes = [
   Hero('H04', '황무지 지휘관 바론', Faction.frontier, '미적용 · 특수 출현 확률 감소, 비밀 이상 확률 2배'),
   Hero('H05', '고철술사 토토', Faction.drifters, '유랑단 기본 공업 4단계, 시작 골드 +10', startGold: 10,
       weaponBonus: 4),
-  Hero('H06', '바위 거인 그론', Faction.colony, '현재는 직접 공격만 사용합니다.'),
+  Hero('H06', '바위 거인 그론', Faction.colony, '가시 추적자를 얻을 때마다 초급 가시 추적자 1기가 추가로 합류합니다. 추가 지급은 획득 횟수에서 제외됩니다.',
+      recruitReward: (spriteId: 'S05', every: 1, copies: 1, gold: 0)),
   Hero('H07', '틈새 검객 시프', Faction.drifters, '미적용 · 유랑단 무기 강화, 균사 군락·수정회 조합 효과'),
   Hero('H08', '수정 방패 아르카', Faction.crystal, '수정회 기본 공업 3단계, 시작 골드 +30', startGold: 30,
       weaponBonus: 3),
   Hero('H09', '개척 장군 베르크', Faction.frontier, '개척단 기본 공업 3단계, 시작 골드 +30', startGold: 30,
       weaponBonus: 3),
   Hero('H10', '잠복 사냥꾼 니아', Faction.colony, '미적용 · 초급·일반 등장 확률 변경'),
-  Hero('H11', '추적자 키오', Faction.colony, '현재 적용되는 특수 능력이 없습니다.'),
+  Hero('H11', '추적자 키오', Faction.colony, '잠복 사냥꾼을 얻을 때마다 20골드를 받습니다. 등급은 무관합니다.',
+      recruitReward: (spriteId: 'S15', every: 1, copies: 0, gold: 20)),
   Hero('H12', '균열 군주 노바', Faction.drifters, '모든 유닛 기본 공업 2단계, 시작 골드 +50', startGold: 50,
       weaponBonus: 2, allFactions: true),
   Hero('H13', '광휘술사 세라', Faction.crystal, '미적용 · 수정 돌격수 획득 시 골드 25'),
   Hero('H14', '군락 심장 오르크', Faction.colony, '균사 군락 기본 공업 5단계',
       weaponBonus: 5),
-  Hero('H15', '포격수 드락', Faction.frontier, '현재는 직접 공격만 사용합니다.'),
+  Hero('H15', '포격수 드락', Faction.frontier, '화염 방패병을 4기 얻을 때마다 초급 화염 방패병 2기가 합류합니다. 등급은 무관하며 추가 지급은 다음 횟수에서 제외됩니다.',
+      recruitReward: (spriteId: 'S02', every: 4, copies: 2, gold: 0)),
   Hero('H16', '기계공 리벳', Faction.frontier, '미적용 · 공격 주기마다 적을 지정해 잠금'),
-  Hero('H17', '안개 여왕 이리스', Faction.crystal, '현재 적용되는 특수 능력이 없습니다.'),
-  Hero('H18', '그림자 추적자 제로', Faction.crystal, '소환·조합·보스 보상으로 수정 돌격수를 4기 얻을 때마다 초급 수정 돌격수 2기가 합류합니다. 등급은 무관하며, 60기를 넘어도 지급됩니다. 제로가 준 2기는 다음 횟수에 포함되지 않습니다.'),
+  Hero('H17', '안개 여왕 이리스', Faction.crystal, '첫 웨이브부터 매 웨이브가 시작될 때 8% 확률로 초급 수정 사수 1기가 합류합니다.',
+      waveReward: (spriteId: 'S04', percent: 8)),
+  Hero('H18', '그림자 추적자 제로', Faction.crystal, '소환·조합·보스 보상으로 수정 돌격수를 4기 얻을 때마다 초급 수정 돌격수 2기가 합류합니다. 등급은 무관하며, 60기를 넘어도 지급됩니다. 제로가 준 2기는 다음 횟수에 포함되지 않습니다.',
+      recruitReward: (spriteId: 'S03', every: 4, copies: 2, gold: 0)),
   Hero('H19', '포자 여왕 베라', Faction.colony, '미적용 · 포자 속박 자동 사용. 가시 추적자 획득 시 골드 15'),
   Hero('H20', '유랑 상인 핀', Faction.drifters, '미적용 · 등급별 유닛 종류를 모두 모으면 골드 70'),
   Hero('H21', '철갑 사수 레이', Faction.crystal, '수정 사수 12기 이상 보유 중 수정회 공업 +3. 수정 돌격수 교체는 미적용.',
@@ -195,6 +204,8 @@ const allyPool = <AllySpec>[
       DamageType.explosive, 22, [3, 7, 14, 28, 56, 96, 164, 254]),
   AllySpec('S14', '유랑 비행선', 'Drifter Airship', WeaponGroup.drifterAir, Faction.drifters,
       DamageType.normal, 23, [3, 6, 11, 22, 51, 91, 148, 235]),
+  AllySpec('S15', '잠복 사냥꾼', 'Burrow Hunter', WeaponGroup.colonyClaw, Faction.colony,
+      DamageType.piercing, 20, [2, 5, 10, 20, 45, 80, 135, 210]),
 ];
 
 String rankName(GameData game, Rank rank) =>
@@ -220,18 +231,18 @@ String ability(GameData game,Hero hero) => game.t(hero.ability,const [
   'Colony upgrades start at level 3. Start with 30 extra gold.',
   'Inactive · Fewer unique drops, double chance for hidden drops or better.',
   'Drifter upgrades start at level 4. Start with 10 extra gold.',
-  'Direct attack only.',
+  'Each Thorn Hunter you recruit brings 1 extra Common Thorn Hunter. Bonus units do not trigger another reward.',
   'Inactive · Drifter bonus and Colony / Crystal synergy.',
   'Crystal upgrades start at level 3. Start with 30 extra gold.',
   'Frontier upgrades start at level 3. Start with 30 extra gold.',
   'Inactive · Changes common and normal drop chances.',
-  'No active special ability.',
+  'Gain 20 gold for each Burrow Hunter you recruit, regardless of rank.',
   'All upgrades start at level 2. Start with 50 extra gold.',
   'Inactive · Gain 25 gold when recruiting a crystal lancer.',
   'Colony upgrades start at level 5.',
-  'Direct attack only.',
+  'Every 4 Flame Guards you recruit grant 2 Common Flame Guards. All ranks count. Bonus units do not count toward the next reward.',
   'Inactive · Locks a target each attack cycle.',
-  'No active special ability.',
+  'At the start of each wave, including the first, there is an 8% chance to recruit 1 Common Crystal Archer.',
   'Every 4 Crystal Lancers gained from summons, merges or boss rewards grant 2 Common Crystal Lancers, even above the 60-unit limit. All ranks count. The 2 bonus units do not count toward the next reward.',
   'Inactive · Automatic spore bind. Gain 15 gold for each thorn hunter.',
   'Inactive · Gain 70 gold for collecting every type in a rank.',

@@ -6,7 +6,7 @@
 - 진영 색과 장비 실루엣을 캐릭터 식별 기준으로 삼습니다.
 - 기존 게임의 고유명사, 종족명, 유닛명을 사용하지 않습니다.
 - [캐릭터 도감](../design/samples/characters/README.md)의 번호를 `lib/units.dart`의 `spriteId`로 사용합니다. 전장, 소환 안내, 도감, 영웅 정보와 조합 목록은 같은 ID로 [개별 이미지](../assets/sprites/characters)를 불러옵니다.
-- 영웅은 H01~H22, 소환 유닛은 S01~S14입니다. 기본 스프라이트에 [등급별 장식](../lib/ranked_sprite.dart)을 덧그립니다. 초급은 원화, 일반은 테두리, 희귀는 빛 조각, 특수부터는 날개가 추가됩니다. 비밀과 영웅은 섬광, 전설과 신화는 왕관과 보석으로 구분됩니다.
+- 영웅은 H01~H22, 소환 유닛은 S01~S15입니다. 기본 스프라이트에 [등급별 장식](../lib/ranked_sprite.dart)을 덧그립니다. 초급은 원화, 일반은 테두리, 희귀는 빛 조각, 특수부터는 날개가 추가됩니다. 비밀과 영웅은 섬광, 전설과 신화는 왕관과 보석으로 구분됩니다.
 - 적은 `assets/sprites/pixel-roster-sample.png`의 기존 적 이미지를 사용합니다.
 
 ## 진영
@@ -47,9 +47,9 @@
 | [H21](../assets/sprites/characters/H21.webp) | 철갑 사수 레이 | 수정회 |
 | [H22](../assets/sprites/characters/H22.webp) | 황혼 저격수 케일 | 균사 군락 |
 
-## 소환 유닛 14종
+## 소환 유닛 15종
 
-아래 14종이 모든 등급에 등장합니다. [소환 등급과 공격력 표](combat-stats.md#소환-유닛-112개-조합)에서 등급별 확률, 피해 유형, 타수, 강화량, 공격 주기를 확인할 수 있습니다.
+아래 15종이 모든 등급에 등장합니다. [소환 등급과 공격력 표](combat-stats.md#소환-유닛-120개-조합)에서 등급별 확률, 피해 유형, 타수, 강화량, 공격 주기를 확인할 수 있습니다.
 
 | 도감 번호 | 이름 | 진영 |
 |---|---|---|
@@ -67,6 +67,7 @@
 | [S12](../assets/sprites/characters/S12.webp) | 균열 암살자 | 유랑단 |
 | [S13](../assets/sprites/characters/S13.webp) | 황야 폭격수 | 유랑단 |
 | [S14](../assets/sprites/characters/S14.webp) | 유랑 비행선 | 유랑단 |
+| [S15](../assets/sprites/characters/S15.webp) | 잠복 사냥꾼 | 균사 군락 |
 
 ## 라운드 적 50종
 

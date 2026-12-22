@@ -174,6 +174,9 @@ String _unitRole(GameData game, AllySpec unit) => switch (unit.spriteId) {
   'S13' => game.t(
     '무거운 포탄으로 큰 적 한 기를 노립니다. 고철 총잡이와 화기 강화를 공유합니다.',
     'Fires a heavy shell at one large target. Shares firearm upgrades with Scrap Gunslingers.'),
+  'S15' => game.t(
+    '짧은 거리에서 발톱으로 적의 방어력을 무시합니다. 가시 추적자와 군락 발톱 강화를 공유합니다.',
+    'Strikes at close range with armor-piercing claws. Shares Colony claw upgrades with the Thorn Hunter.'),
   'S14' => game.t(
     '상공에서 멀리 있는 길목까지 포격합니다. 모든 크기의 적에게 같은 배율로 피해를 줍니다.',
     'Bombards distant turns from the air. Deals normal damage to all enemy sizes.'),
@@ -201,6 +204,9 @@ const _unitStories = <String, _UnitStory>{
   'S05': _UnitStory('H19',
     '베라의 칼이 묻힌 자리를 지키던 추적자들은 어린 뿌리가 자꾸 발목을 감자 가시를 하나씩 꺾어 냈다. 지금도 맏이의 다리 한쪽은 아이들이 오르내릴 만큼 매끈하다.',
     'Young roots kept winding around the hunters guarding Vera’s buried blade. The hunters snapped off their own thorns one by one. The eldest still has one leg smooth enough for children to climb.'),
+  'S15': _UnitStory('H11',
+    '키오가 강가의 매듭을 하나 풀자 흙 속에서 작은 앞발이 솟아올라 다시 묶었다. 잠복 사냥꾼은 무너진 굴마다 아이가 남긴 표식을 옮겨 심고 있었다. 키오는 한 걸음 물러서서 그 작은 길잡이가 앞장서기를 기다렸다.',
+    'When Kio untied a knot on the riverbank, a tiny paw rose from the soil and tied it again. A Burrow Hunter was moving the child’s trail markers to the mouths of collapsed tunnels. Kio stepped aside and let the little guide lead.'),
   'S06': _UnitStory('H03',
     '모아가 바람에 놓아준 포자에서 누군가의 콧노래가 새어 나왔다. 투척수들은 빈 버섯 갓에 그 곡을 받아 담았다. 잠을 설친 아이에게 던져 주면 곡이 끝날 무렵엔 갓이 고요해졌다.',
     'Moa’s drifting spores carried a half-remembered tune. The slingers caught it in hollow mushroom caps and tossed them to restless children. By the last note all was quiet.'),
