@@ -86,6 +86,21 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   int coins = 120, wave = 1, kills = 0;
   static const int enemyLimit = 100;
   static const int allyLimit = 60;
+  static const bossRewardRanks = <int, Rank>{
+    5: Rank.rare,
+    10: Rank.unique,
+    15: Rank.hidden,
+    20: Rank.epic,
+    25: Rank.epic,
+    30: Rank.legendary,
+    35: Rank.legendary,
+    40: Rank.legendary,
+    45: Rank.mythic,
+    50: Rank.mythic,
+  };
+  int get _regularCount => defenders.where((unit) => !unit.bonusSlot).length;
+  Rank? _rewardRank;
+  AllySpec? _rewardChoice;
   int selectedDefenderIndex = -1;
   static const regularWaveMs = 15000;
   static const bossWaveMs = 60000;
@@ -270,6 +285,10 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
         fadingEnemies.add(FadingEnemy(target.progress, target.boss));
         kills++;
         coins += target.boss ? 32 : 9;
+        if (target.boss) {
+          _dragging = null;
+          _rewardRank = bossRewardRanks[wave]!;
+        }
         target = null;
       }
     }
@@ -291,7 +310,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   }
 
   void tick() {
-    if (!mounted || !active || modal || paused || lost || won) return;
+    if (!mounted || !active || modal || paused || lost || won || _rewardRank != null) return;
     setState(() {
       fadingEnemies.removeWhere((e) => DateTime.now().difference(e.at).inMilliseconds >= 1400);
       elapsed += tickSeconds;
@@ -358,10 +377,88 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     });
   }
 
+  void _claimReward() {
+    final rank = _rewardRank;
+    final choice = _rewardChoice;
+    if (!active || rank == null || choice == null) return;
+    setState(() {
+      _rewardRank = null;
+      _rewardChoice = null;
+      final unit = Defender(choice, rank, position: _randomAllyPosition(), bonusSlot: true);
+      defenders.add(unit);
+      _onAllyAdded(unit, merged: false);
+    });
+    flash(t('보스 보상 · ${rankName(game, rank)} ${choice.label(game)} +1',
+        'Boss reward · ${rankName(game, rank)} ${choice.label(game)} +1'));
+  }
+
+  Widget _rewardOverlay(Rank rank) {
+    final title = rankName(game, rank);
+    final choice = _rewardChoice;
+    return Material(color: const Color(0xd809071b), child: SafeArea(
+      minimum: const EdgeInsets.all(10),
+      child: Center(child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460, maxHeight: 650),
+        child: frame(Column(mainAxisSize: MainAxisSize.min, children: [
+          const SizedBox(height: 6),
+          label(t('WAVE $wave  ·  ${roundSpecs[wave - 1].name} 처치',
+              'WAVE $wave  ·  Boss defeated'), 17, amber),
+          const SizedBox(height: 4),
+          label(t('$title 유닛 1기 선택', 'Choose one $title unit'), 25, rank.color),
+          const SizedBox(height: 4),
+          label(t('일반 소환 ${allyLimit}기 한도와 별도로 배치돼요',
+              'Does not count toward the $allyLimit-unit limit'), 14),
+          const SizedBox(height: 10),
+          Flexible(child: GridView.builder(
+            shrinkWrap: true,
+            padding: EdgeInsets.zero,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2, mainAxisExtent: 60, crossAxisSpacing: 6, mainAxisSpacing: 6),
+            itemCount: allyPool.length,
+            itemBuilder: (_, i) => _rewardCard(allyPool[i], rank),
+          )),
+          const SizedBox(height: 10),
+          SizedBox(height: 50, width: double.infinity, child: choice == null
+              ? frame(Center(child: label(t('유닛을 선택하세요', 'Select a unit'), 17)),
+                  fill: bg, trim: const Color(0xff81728e))
+              : button(t('${choice.label(game)} 받기', 'Recruit ${choice.label(game)}'),
+                  _claimReward, gold: true, icon: Icons.check)),
+        ])),
+      )),
+    ));
+  }
+
+  Widget _rewardCard(AllySpec type, Rank rank) {
+    final selected = _rewardChoice == type;
+    final count = defenders.where((u) => u.type == type && u.rank == rank).length;
+    final name = type.label(game);
+    final info = t('보유 ${count}기', 'Owned $count');
+    return Semantics(selected: selected, child: press('$name · $info', () {
+      setState(() => _rewardChoice = type);
+    }, DecoratedBox(
+      decoration: BoxDecoration(
+        color: selected ? const Color(0xff53391f) : bg,
+        border: Border.all(color: selected ? amber : const Color(0xff544665), width: 2),
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: Row(children: [
+        _rankPortrait(game, type, rank, side: 38),
+        const SizedBox(width: 5),
+        Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start, children: [
+          label(name, 16, selected ? amber : cream),
+          const SizedBox(height: 3),
+          label('$info  ·  Lv.${_weaponLevel(type.weapon)}', 12, const Color(0xffcec5de)),
+        ])),
+        if (selected) const Icon(Icons.check_circle, size: 16, color: amber),
+      ])),
+    )));
+  }
+
   void summon() {
-    if (lost || won) return;
-    if (defenders.length >= allyLimit) {
-      flash(t('최대 ${allyLimit}기까지 배치할 수 있어요','You can deploy up to $allyLimit allies'));
+    if (lost || won || _rewardRank != null) return;
+    if (_regularCount >= allyLimit) {
+      flash(t('일반 소환 한도 ${allyLimit}기 · 조합으로 자리를 확보하세요','Summon limit: $allyLimit. Merge to free space.'));
       return;
     }
     if (coins < 20) {
@@ -388,9 +485,11 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
 
 
   void combineSelected() {
-    if (!canCombine) return;
+    if (!canCombine || _rewardRank != null) return;
     final indices = selectedForCombine.toList()..sort();
     final source = defenders[indices.first];
+    // At most one exempt slot survives a merge, even for three reward units.
+    final bonusSlot = indices.any((index) => defenders[index].bonusSlot);
     final nextRank = Rank.values[source.rank.index + 1];
     final position = Offset(
       indices.fold<double>(0, (sum, i) => sum + defenders[i].position.dx) / 3,
@@ -401,7 +500,8 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       for (final index in indices.reversed) {
         defenders.removeAt(index);
       }
-      final result = Defender(entry, nextRank, position: _clampToFriendlyZone(position));
+      final result = Defender(entry, nextRank, position: _clampToFriendlyZone(position),
+          bonusSlot: bonusSlot);
       defenders.add(result);
       _onAllyAdded(result, merged: true);
       flash(t('조합 성공  ','Merged  ') + result.type.label(game));
@@ -507,11 +607,14 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       SizedBox(height:50,child:button(t('메인으로','Main menu'),exit)),
     ])))));
 
-  Widget counter(double w, Rect icon,String title, int n,int max,Color color) =>
+  Widget counter(double w, Rect icon,String title, int n,int max,Color color, {int extra = 0}) =>
     Expanded(child:Column(children:[
       Expanded(child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
         tile(game.atlas,icon,side:w*.058), SizedBox(width:w*.014),
-        Flexible(child:label('$title   $n / $max',w*.045)),
+        Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [
+          label('$title   $n / $max', w*.045),
+          if (extra > 0) label('  +$extra', w*.045, amber),
+        ]))),
       ])),
       SizedBox(height:w*.022,child:meter(n/max,color)),
     ]));
@@ -526,6 +629,10 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
         const SizedBox(height: 8),
         Text(t('이번 웨이브 출현  $spawned / $enemiesThisWave',
             'Spawned this wave  $spawned / $enemiesThisWave'), style: const TextStyle(color: amber)),
+        if (bossRewardRanks[wave] case final rank?)
+          Text(t('보스 처치 보상 · ${rankName(game, rank)} 유닛 1기 선택',
+              'Boss reward · Choose one ${rankName(game, rank)} unit'),
+              style: TextStyle(color: rank.color)),
         for (final enemy in [if (spec.boss) roundSpecs[wave - 2], spec])
           ListTile(
             title: Text('${enemy.boss && !game.english ? "보스 · " : ""}${t(enemy.name, enemy.boss ? "Boss" : "Enemy")} · ${enemy.size.label(game)}'),
@@ -566,7 +673,8 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     SizedBox(height:w*.114,child:frame(Row(children:[
       counter(w,const Rect.fromLTRB(54,839,82,865),t('적','Foes'),invaders.length,enemyLimit,red),
       const VerticalDivider(color:amber),
-      counter(w,const Rect.fromLTRB(307,838,343,864),t('아군','Allies'),defenders.length,allyLimit,cyan),
+      counter(w,const Rect.fromLTRB(307,838,343,864),t('아군','Allies'),_regularCount,allyLimit,cyan,
+          extra: defenders.length - _regularCount),
     ]),pad:8)),
   ]);
 
@@ -721,9 +829,15 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
   Widget build(BuildContext context) => PopScope(
     canPop:false,
     onPopInvokedWithResult:(didPop,_) {
-      if (!didPop) { if (!active) { exit(); } else { pause(); } }
+      if (!didPop && _rewardRank == null) { if (!active) { exit(); } else { pause(); } }
     },
-    child:Portrait(game, (w,h) {
+    child: Stack(fit: StackFit.expand, children: [
+      IgnorePointer(ignoring: _rewardRank != null,
+          child: ExcludeFocus(excluding: _rewardRank != null, child: _battleView())),
+      if (_rewardRank case final rank?) _rewardOverlay(rank),
+    ]));
+
+  Widget _battleView() => Portrait(game, (w,h) {
       final inner = w*.95;
       final height = h - inner*(.217+.165) - math.max(45.0,inner*.106) - 10;
       // Keep the board still when the celebration temporarily replaces the clock.
@@ -759,6 +873,6 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
         ]),
         if (paused || lost || won) Positioned.fill(child:overlay()),
       ]);
-    }, onGuideVisibilityChanged: (visible) => modal = visible));
+    }, onGuideVisibilityChanged: (visible) => modal = visible);
 }
 

@@ -122,7 +122,8 @@ const List<Hero> heroes = [
 ];
 
 class Defender {
-  Defender(this.type, this.rank, {required this.position});
+  Defender(this.type, this.rank, {required this.position, this.bonusSlot = false});
+  final bool bonusSlot;
   final AllySpec type;
   final Rank rank;
   WeaponGroup get weapon => type.weapon;
