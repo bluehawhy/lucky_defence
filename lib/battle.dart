@@ -97,7 +97,6 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     40: Rank.epic,
     45: Rank.legendary,
   };
-  int get _regularCount => defenders.where((unit) => !unit.bonusSlot).length;
   Rank? _rewardRank;
   AllySpec? _rewardChoice;
   int selectedDefenderIndex = -1;
@@ -384,12 +383,12 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     setState(() {
       _rewardRank = null;
       _rewardChoice = null;
-      final unit = Defender(choice, rank, position: _randomAllyPosition(), bonusSlot: true);
+      final unit = Defender(choice, rank, position: _randomAllyPosition());
       defenders.add(unit);
       _onAllyAdded(unit, merged: false);
     });
-    flash(t('보스 보상 · ${rankName(game, rank)} ${choice.label(game)} +1',
-        'Boss reward · ${rankName(game, rank)} ${choice.label(game)} +1'));
+    flash(t('보스 보상 · ${rankName(game, rank)} ${choice.label(game)} 합류',
+        'Boss reward · ${rankName(game, rank)} ${choice.label(game)} joined'));
   }
 
   Widget _rewardOverlay(Rank rank) {
@@ -406,8 +405,8 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
           const SizedBox(height: 4),
           label(t('$title 유닛 1기 선택', 'Choose one $title unit'), 25, rank.color),
           const SizedBox(height: 4),
-          label(t('일반 소환 ${allyLimit}기 한도와 별도로 배치돼요',
-              'Does not count toward the $allyLimit-unit limit'), 14),
+          label(t('아군이 ${allyLimit}기 이상이어도 받을 수 있어요',
+              'You can recruit even at or above $allyLimit allies'), 14),
           const SizedBox(height: 10),
           Flexible(child: GridView.builder(
             shrinkWrap: true,
@@ -457,7 +456,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
 
   void summon() {
     if (lost || won || _rewardRank != null) return;
-    if (_regularCount >= allyLimit) {
+    if (defenders.length >= allyLimit) {
       flash(t('일반 소환 한도 ${allyLimit}기 · 조합으로 자리를 확보하세요','Summon limit: $allyLimit. Merge to free space.'));
       return;
     }
@@ -488,8 +487,6 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     if (!canCombine || _rewardRank != null) return;
     final indices = selectedForCombine.toList()..sort();
     final source = defenders[indices.first];
-    // At most one exempt slot survives a merge, even for three reward units.
-    final bonusSlot = indices.any((index) => defenders[index].bonusSlot);
     final nextRank = Rank.values[source.rank.index + 1];
     final position = Offset(
       indices.fold<double>(0, (sum, i) => sum + defenders[i].position.dx) / 3,
@@ -500,8 +497,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       for (final index in indices.reversed) {
         defenders.removeAt(index);
       }
-      final result = Defender(entry, nextRank, position: _clampToFriendlyZone(position),
-          bonusSlot: bonusSlot);
+      final result = Defender(entry, nextRank, position: _clampToFriendlyZone(position));
       defenders.add(result);
       _onAllyAdded(result, merged: true);
       flash(t('조합 성공  ','Merged  ') + result.type.label(game));
@@ -673,8 +669,9 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     SizedBox(height:w*.114,child:frame(Row(children:[
       counter(w,const Rect.fromLTRB(54,839,82,865),t('적','Foes'),invaders.length,enemyLimit,red),
       const VerticalDivider(color:amber),
-      counter(w,const Rect.fromLTRB(307,838,343,864),t('아군','Allies'),_regularCount,allyLimit,cyan,
-          extra: defenders.length - _regularCount),
+      counter(w,const Rect.fromLTRB(307,838,343,864),t('아군','Allies'),
+          math.min(defenders.length, allyLimit), allyLimit, cyan,
+          extra: math.max(0, defenders.length - allyLimit)),
     ]),pad:8)),
   ]);
 
