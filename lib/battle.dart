@@ -82,6 +82,10 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
 
   final selectedForCombine = <int>{};
   late Hero hero;
+  int _lancersSinceReward = 0;
+  static const _lancerGoal = 4;
+  static const _lancerReward = 2;
+  bool get _hasZero => hero.spriteId == 'H18';
   Timer? timer;
   int coins = 120, wave = 1, kills = 0;
   static const int enemyLimit = 100;
@@ -198,12 +202,13 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
           if (groups[(type, rank)] case final indices?) indices,
     ];
     if (!revealNewest) return;
-    // The new unit can belong to a stack anywhere in the sorted strip.
-    final newest = defenders.last;
+    // Follow the original acquisition, even if Zero also added two units.
+    final indexToReveal = selectedDefenderIndex;
+    final acquired = defenders[indexToReveal];
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !strip.hasClients || defenders.isEmpty ||
-          !identical(defenders.last, newest)) return;
-      final index = _portraitGroups.indexWhere((group) => group.contains(defenders.length - 1));
+      if (!mounted || !strip.hasClients || indexToReveal >= defenders.length ||
+          !identical(defenders[indexToReveal], acquired)) return;
+      final index = _portraitGroups.indexWhere((group) => group.contains(indexToReveal));
       if (index < 0) return;
       final position = strip.position;
       final left = index * _portraitWidth;
@@ -372,11 +377,31 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     if (active) motion.forward(from:0);
   }
 
-  void _onAllyAdded(Defender unit, {required bool merged}) {
+  // Only summons, merge results and confirmed boss picks enter here.
+  // Track acquisitions for this run, independent of the current roster.
+  void _addAlly(Defender unit, {required bool merged, String? notice}) {
+    defenders.add(unit);
     _dragging = null;
     selectedForCombine.clear();
     _selectedByTap = false;
     selectedDefenderIndex = defenders.length - 1;
+    if (_hasZero && unit.type.spriteId == 'S03') {
+      _lancersSinceReward++;
+      if (_lancersSinceReward == _lancerGoal) {
+        _lancersSinceReward = 0;
+        // Like boss picks, these bypass the summon cap. Never count them again.
+        for (var i = 0; i < _lancerReward; i++) {
+          defenders.add(Defender(unit.type, Rank.common, position: _randomAllyPosition()));
+        }
+        final reward = t('제로 · 초급 수정 돌격수 +$_lancerReward기',
+            'Zero · +$_lancerReward Common Crystal Lancers');
+        notice = notice == null ? reward : '$notice  ·  $reward';
+      } else {
+        notice ??= t('제로 · 수정 돌격수 $_lancersSinceReward/$_lancerGoal',
+            'Zero · Crystal Lancers $_lancersSinceReward/$_lancerGoal');
+      }
+    }
+    if (notice != null) flash(notice);
     _refreshPortraits();
     if (hero.bonusRequirement != null) _refreshHeroBonuses();
     _settleAfterPlacement(defenders);
@@ -399,11 +424,10 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       _rewardRank = null;
       _rewardChoice = null;
       final unit = Defender(choice, rank, position: _randomAllyPosition());
-      defenders.add(unit);
-      _onAllyAdded(unit, merged: false);
+      _addAlly(unit, merged: false, notice: t(
+          '보스 보상 · ${rankName(game, rank)} ${choice.label(game)} 합류',
+          'Boss reward · ${rankName(game, rank)} ${choice.label(game)} joined'));
     });
-    flash(t('보스 보상 · ${rankName(game, rank)} ${choice.label(game)} 합류',
-        'Boss reward · ${rankName(game, rank)} ${choice.label(game)} joined'));
   }
 
   Widget _rewardOverlay(Rank rank) {
@@ -484,8 +508,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       final rank = Rank.roll(random);
       final entry = allyPool[random.nextInt(allyPool.length)];
       final result = Defender(entry, rank, position: _randomAllyPosition());
-      defenders.add(result);
-      _onAllyAdded(result, merged: false);
+      _addAlly(result, merged: false);
     });
   }
 
@@ -532,9 +555,8 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
         defenders.removeAt(index);
       }
       final result = Defender(entry, nextRank, position: _clampToFriendlyZone(position));
-      defenders.add(result);
-      _onAllyAdded(result, merged: true);
-      flash(t('조합 성공  ','Merged  ') + result.type.label(game));
+      _addAlly(result, merged: true,
+          notice: t('조합 성공  ', 'Merged  ') + result.type.label(game));
     });
   }
 
@@ -566,7 +588,14 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
       characterTile(game.character(hero.spriteId), side: 96),
       label(hero.faction.title(game), 17, hero.faction.accent),
       Text(heroAttackLabel(game, hero)),
-      Text(ability(game,hero)), const SizedBox(height: 12),
+      Text(ability(game,hero)),
+      if (_hasZero)
+        Padding(padding: const EdgeInsets.only(top: 8), child: Text(
+          t('수정 돌격수 획득 진행도  ·  $_lancersSinceReward/$_lancerGoal',
+              'Crystal Lancers toward next reward  ·  $_lancersSinceReward/$_lancerGoal'),
+          style: const TextStyle(color: cyan),
+        )),
+      const SizedBox(height: 12),
       Text(t('12시 고정 영웅 · 소환 및 조합 제외','Fixed hero · Cannot summon or merge'),style:const TextStyle(color:amber)),
       const Divider(),
       Text(_heroStory(game, hero), style: const TextStyle(color: cream, height: 1.4)),
