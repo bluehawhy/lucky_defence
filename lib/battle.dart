@@ -108,7 +108,7 @@ class _SurvivalScreenState extends State<SurvivalScreen> with WidgetsBindingObse
     final index = selectedDefenderIndex;
     if (index < 0 || index >= defenders.length) return null;
     final unit = defenders[index];
-    return unit.rank == Rank.normal ? unit : null;
+    return unit.rank == Rank.common ? unit : null;
   }
 
   static const regularWaveMs = 15000;
